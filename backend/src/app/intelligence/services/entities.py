@@ -19,8 +19,8 @@ ENTITY_TYPES = ('地点', '时间', '政策', '人物', '机构', '技术')
 MAX_ENTITIES = 6
 ENTITY_TYPE_LIMITS = {'地点': 1, '时间': 1, '政策': 1, '人物': 1, '机构': 2, '技术': 2}
 MAX_NAME_CHARS = 100
-SUMMARY_MIN_CHARS = 180
-SUMMARY_MAX_CHARS = 220
+SUMMARY_MIN_CHARS = 100
+SUMMARY_MAX_CHARS = 400
 
 _ENTITY_PROMPT = (
     '你是中文情报编辑，只抽取一篇资料核心事件或核心研究工作的关键实体。实体类型：' + '、'.join(ENTITY_TYPES) + '。'
