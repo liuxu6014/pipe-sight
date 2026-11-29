@@ -168,8 +168,8 @@ class PipelineCollectionService:
         from app.intelligence.services.content_processing import ContentProcessingService  # noqa: PLC0415
 
         sessions = classification_session_factory(db)
-        # 分批调用模型，避免一次处理全部候选超出模型上下文/超时。
-        batch_size = 3
+        # 逐条调用模型打标签，避免批量超出模型上下文/超时。
+        batch_size = 1
         prepared_records: list = []
         prepared_classifications: list = []
         for start in range(0, len(translated), batch_size):
