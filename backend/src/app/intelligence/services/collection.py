@@ -262,7 +262,7 @@ class PipelineCollectionService:
         try:
             adapter = registry.validate(snapshot)
             iterator = adapter.factory(snapshot, checkpoint if adapter.supports_resume else {}).__aiter__()
-            deadline = monotonic() + snapshot['config'].get('total_timeout', 300)
+            deadline = monotonic() + snapshot['config'].get('total_timeout', 3600)
             while True:
                 stopping = await CollectionRepository.heartbeat(
                     db, run_id, token, now=clock(), lease_seconds=lease_seconds
