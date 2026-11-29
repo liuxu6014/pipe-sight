@@ -233,4 +233,8 @@ async def wechat_rss_batches(snapshot: dict[str, Any], checkpoint: dict[str, Any
     except (ET.ParseError, ValueError) as exc:
         raise ConfigurationError('公众号 RSS 结构无效，不能将解析失败作为空采集成功') from exc
     records = [record for item in items if (record := _to_record(account, item)) is not None]
-    yield CollectionBatch(records, {})
+    # 公众号改走 Kafka：这里只负责拉 feed 并推送到 news_pipeline，由消费端统一打标签入库。
+    from app.intelligence.services.kafka_producer import push_wechat_records  # noqa: PLC0415
+
+    await push_wechat_records(records, account)
+    yield CollectionBatch([], {})
