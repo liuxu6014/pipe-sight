@@ -151,7 +151,7 @@ function openReport(row) {
   --report-list-inset: 20px;
   display: grid;
   grid-template-columns: calc(32px + var(--report-list-inset)) minmax(0, 1fr) max-content max-content minmax(0, max-content) minmax(0, max-content) max-content;
-  column-gap: 16px;
+  column-gap: 28px;
   align-content: start;
 }
 .report-list-grid > *,
