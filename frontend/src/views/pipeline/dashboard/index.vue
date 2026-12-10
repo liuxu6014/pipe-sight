@@ -6,13 +6,19 @@
     </el-alert>
     <el-skeleton v-else-if="loading && !dashboard.metrics.length" :rows="8" animated />
     <template v-else>
-      <section v-if="dashboard.queue_health" class="queue-health" aria-label="后台生成服务状态">
-        <el-alert :type="dashboard.queue_health.status === 'ok' ? 'success' : 'error'" :closable="false" show-icon>
-          <template #title>{{ queueHealthTitle }}</template>
-          <template #default>排队 {{ dashboard.queue_health.queued }} 项 · 执行中 {{ dashboard.queue_health.running }} 项 · 最长等待 {{ Math.ceil(dashboard.queue_health.oldestWaitSeconds / 60) }} 分钟 · 近 24 小时失败 {{ dashboard.queue_health.failed24h }} 项 <el-button plain @click="loadDashboard">刷新状态</el-button></template>
-        </el-alert>
-      </section>
       <section class="metric-grid" aria-label="内容总览">
+        <el-card v-if="dashboard.queue_health" shadow="never" class="metric-card queue-health-card">
+          <el-icon class="metric-icon" aria-hidden="true"><Connection /></el-icon>
+          <div class="queue-health-copy">
+            <strong class="queue-health-title" :class="{ 'is-error': dashboard.queue_health.status !== 'ok' }">{{ queueHealthTitle }}</strong>
+            <div class="queue-health-metrics">
+              <span class="queue-metric"><b>{{ dashboard.queue_health.queued }}</b>排队</span>
+              <span class="queue-metric"><b>{{ dashboard.queue_health.running }}</b>执行中</span>
+              <span class="queue-metric"><b>{{ Math.ceil(dashboard.queue_health.oldestWaitSeconds / 60) }}</b>最长等待(分)</span>
+              <span class="queue-metric" :class="{ 'is-failed': dashboard.queue_health.failed24h > 0 }"><b>{{ dashboard.queue_health.failed24h }}</b>24h失败</span>
+            </div>
+          </div>
+        </el-card>
         <el-card v-for="item in dashboard.metrics" :key="item.label" shadow="never" class="metric-card">
           <el-icon class="metric-icon" aria-hidden="true"><component :is="metricIcon(item.label)" /></el-icon>
           <el-statistic :title="item.label" :value="item.value"><template #suffix><span class="metric-unit">{{ item.unit }}</span></template></el-statistic>
@@ -128,6 +134,14 @@ onMounted(loadDashboard)
 .metric-card :deep(.el-statistic__head) { margin-bottom: 6px; color: var(--el-text-color-regular); font-size: 14px; }
 .metric-card :deep(.el-statistic__content) { color: var(--el-text-color-primary); font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .metric-unit { margin-left: 4px; color: var(--el-text-color-secondary); font-size: 13px; font-weight: 400; }
+.queue-health-card :deep(.el-card__body) { align-items: flex-start; }
+.queue-health-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.queue-health-title { color: var(--el-color-success); font-size: 14px; font-weight: 600; }
+.queue-health-title.is-error { color: var(--el-color-danger); }
+.queue-health-metrics { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.queue-metric { display: inline-flex; align-items: baseline; gap: 4px; color: var(--el-text-color-secondary); font-size: 12px; white-space: nowrap; }
+.queue-metric b { color: var(--el-text-color-primary); font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.queue-metric.is-failed b { color: var(--el-color-danger); }
 .pipeline-dashboard h2 { margin: 0; font-size: 16px; font-weight: 600; }
 .pipeline-dashboard :deep(.el-card__header) { min-height: 52px; padding: 12px 16px; }
 .dashboard-shortcuts { border-radius: 10px; }
