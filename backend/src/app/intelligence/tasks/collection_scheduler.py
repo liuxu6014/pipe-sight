@@ -1,5 +1,6 @@
 """APScheduler 仅唤醒来源游标扫描器、执行器和租约恢复器。"""
 
+import asyncio
 import logging
 from datetime import datetime, timezone
 from typing import Any
@@ -13,6 +14,9 @@ from app.intelligence.services.collection import ADAPTERS, PipelineCollectionSer
 from app.intelligence.services.sources import IntelligenceSourceService
 
 JOB_PREFIX = '_pipesight_collection_'
+# 采集运行并发上限：每个运行独立租约/心跳/咨询锁/唯一约束（uk_collection_runs_active 保证同源互斥），
+# 并发执行不会重复入库；限制并发以避免写热点与供应商限流。
+COLLECTION_CONCURRENCY = 3
 logger = logging.getLogger(__name__)
 
 
@@ -64,13 +68,18 @@ async def run_queued_collections(*, sessions: Any = None, registry: dict = ADAPT
     sessions = sessions or session_factory()
     async with sessions() as db:
         ids = await CollectionRepository.ready(db, datetime.now(timezone.utc))
-    results = []
-    for run_id in ids:
-        try:
-            results.append(await run_queued_collection(run_id, sessions=sessions, registry=registry))
-        except Exception:  # noqa: PERF203 (per-item isolation for a batch job)
-            logger.warning('采集执行器异常，run_id=%s；由租约恢复器处理', run_id)
-    return results
+    semaphore = asyncio.Semaphore(COLLECTION_CONCURRENCY)
+
+    async def _run_one(run_id: int) -> Any:
+        async with semaphore:
+            try:
+                return await run_queued_collection(run_id, sessions=sessions, registry=registry)
+            except Exception:  # noqa: PERF203 (per-item isolation for a batch job)
+                logger.warning('采集执行器异常，run_id=%s；由租约恢复器处理', run_id)
+                return None
+
+    results = await asyncio.gather(*[_run_one(run_id) for run_id in ids])
+    return [result for result in results if result is not None]
 
 
 async def recover_expired_collections(*, sessions: Any = None, registry: dict = ADAPTERS) -> list[dict]:

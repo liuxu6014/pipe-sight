@@ -59,7 +59,9 @@ CONTENT_TYPE_TO_SOURCE_TYPE = {'news': 'website', 'wechat': 'wechat', 'paper': '
 TARGET_HOST = '172.16.4.183'
 TARGET_DATABASE = 'pipesight'
 STATS_LOG_INTERVAL_SECONDS = 30
-PROCESS_BATCH_SIZE = 1
+# 每批处理的文章数：受 MAX_INPUT_CHARS=20000/篇 与内容处理模型 context_chars=100000 约束，
+# 3 篇约 60K 字符，安全且摊销每次调用的固定开销。
+PROCESS_BATCH_SIZE = 3
 
 
 def _guard_target() -> None:

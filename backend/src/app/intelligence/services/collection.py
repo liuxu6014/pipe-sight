@@ -168,8 +168,10 @@ class PipelineCollectionService:
         from app.intelligence.services.content_processing import ContentProcessingService  # noqa: PLC0415
 
         sessions = classification_session_factory(db)
-        # 逐条调用模型打标签，避免批量超出模型上下文/超时。
-        batch_size = 1
+        # 小批量调用模型：每篇正文受 MAX_INPUT_CHARS=20000 约束，3 篇约 60K 字符，
+        # 远低于内容处理模型的 context_chars=100000；批处理摊销每次调用的固定开销
+        # （建连、系统提示词、排队），又不至于超出模型上下文或超时。
+        batch_size = 3
         prepared_records: list = []
         prepared_classifications: list = []
         for start in range(0, len(translated), batch_size):
