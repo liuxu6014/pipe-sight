@@ -1,5 +1,6 @@
 """直接使用模板模型与冻结参数；不访问路由表，不提供模拟成功。"""
 
+import asyncio
 import base64
 import json
 import os
@@ -26,6 +27,10 @@ DIGEST_SCREENING_BATCH_SIZE = 8
 DIGEST_REASON_LENGTH = 240
 DIGEST_TAGS_LIMIT = 5
 DIGEST_TAG_LENGTH = 30
+# 瞬时供应商故障（限流/超时/5xx/连接失败）重试：指数退避，最多 3 次。
+MAX_ATTEMPTS = 3
+RETRY_BASE_SECONDS = 1.0
+RETRYABLE_HTTP_STATUS = frozenset({429, 500, 502, 503, 504})
 
 
 class ModelOutputLimitError(ServiceException):
@@ -144,54 +149,69 @@ class ModelGateway:
             write=min(timeout, 30),
             pool=min(timeout, 15),
         )
-        try:
-            async with (
-                httpx.AsyncClient(timeout=client_timeout, follow_redirects=False) as client,
-                client.stream('POST', model.base_url.rstrip('/') + path, headers=headers, json=body) as response,
-            ):
-                response.raise_for_status()
-                content = bytearray()
-                async for chunk in response.aiter_bytes():
-                    content.extend(chunk)
-                    if len(content) > limit:
-                        raise ValueError('response too large')
-                import json  # noqa: PLC0415
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                async with (
+                    httpx.AsyncClient(timeout=client_timeout, follow_redirects=False) as client,
+                    client.stream('POST', model.base_url.rstrip('/') + path, headers=headers, json=body) as response,
+                ):
+                    response.raise_for_status()
+                    content = bytearray()
+                    async for chunk in response.aiter_bytes():
+                        content.extend(chunk)
+                        if len(content) > limit:
+                            raise ValueError('response too large')
+                    import json  # noqa: PLC0415
 
-                data = json.loads(content)
-                usage = data.get('usage') or {}
-            if capability == 'image_generate':
-                encoded = data['data'][0].get('b64_json')
-                if not encoded:
-                    raise ValueError('image response lacks persisted bytes')
-                raw = base64.b64decode(encoded, validate=True)
-                from io import BytesIO  # noqa: PLC0415
+                    data = json.loads(content)
+                    usage = data.get('usage') or {}
+                if capability == 'image_generate':
+                    encoded = data['data'][0].get('b64_json')
+                    if not encoded:
+                        raise ValueError('image response lacks persisted bytes')
+                    raw = base64.b64decode(encoded, validate=True)
+                    from io import BytesIO  # noqa: PLC0415
 
-                from PIL import Image  # noqa: PLC0415
+                    from PIL import Image  # noqa: PLC0415
 
-                with Image.open(BytesIO(raw)) as img:
-                    img.verify()
-                    if img.format != 'PNG':
-                        raise ValueError('expected PNG')
+                    with Image.open(BytesIO(raw)) as img:
+                        img.verify()
+                        if img.format != 'PNG':
+                            raise ValueError('expected PNG')
+                    await cls.record_call(db, model.id, task_id, capability, 'success', started, usage)
+                    return raw
+                if data['choices'][0].get('finish_reason') == 'length':
+                    await cls.record_call(
+                        db, model.id, task_id, capability, 'failed', started, usage, error='模型输出达到上限，正文不完整'
+                    )
+                    raise ModelOutputLimitError(
+                        message='模型已达到输出上限，正文未完整生成；请提高后台输出上限或缩短大纲后重新提交'
+                    )
+                content = str(data['choices'][0]['message']['content'] or '').strip()
+                if not content:
+                    raise ValueError('empty model content')
                 await cls.record_call(db, model.id, task_id, capability, 'success', started, usage)
-                return raw
-            if data['choices'][0].get('finish_reason') == 'length':
-                await cls.record_call(
-                    db, model.id, task_id, capability, 'failed', started, usage, error='模型输出达到上限，正文不完整'
-                )
-                raise ModelOutputLimitError(
-                    message='模型已达到输出上限，正文未完整生成；请提高后台输出上限或缩短大纲后重新提交'
-                )
-            content = str(data['choices'][0]['message']['content'] or '').strip()
-            if not content:
-                raise ValueError('empty model content')
-            await cls.record_call(db, model.id, task_id, capability, 'success', started, usage)
-            return content
-        except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, OSError):
-            await cls.record_call(
-                db, model.id, task_id, capability, 'failed', started, usage, error='供应商调用失败或返回内容不合法'
-            )
-            # 不回传供应商正文/端点/凭证。
-            raise ServiceException(message='模型调用失败或返回内容不合法，请检查后台配置后重试') from None
+                return content
+            except httpx.HTTPStatusError as error:
+                if error.response.status_code in RETRYABLE_HTTP_STATUS and attempt < MAX_ATTEMPTS - 1:
+                    await asyncio.sleep(RETRY_BASE_SECONDS * (2 ** attempt))
+                    continue
+                break
+            except (httpx.TimeoutException, httpx.ConnectError):
+                if attempt < MAX_ATTEMPTS - 1:
+                    await asyncio.sleep(RETRY_BASE_SECONDS * (2 ** attempt))
+                    continue
+                break
+            except (ValueError, KeyError, IndexError, TypeError, OSError):
+                break
+            except httpx.HTTPError:
+                # 其它传输错误（协议/解码/读取等）：不重试，按供应商失败处理。
+                break
+        await cls.record_call(
+            db, model.id, task_id, capability, 'failed', started, usage, error='供应商调用失败或返回内容不合法'
+        )
+        # 不回传供应商正文/端点/凭证。
+        raise ServiceException(message='模型调用失败或返回内容不合法，请检查后台配置后重试') from None
 
     @staticmethod
     async def record_call(db, model_id, task_id, capability, status, started, usage, error=None) -> None:
