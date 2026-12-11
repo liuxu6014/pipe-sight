@@ -104,14 +104,14 @@ async def test_same_processing_call_persists_summary_entities_and_category_after
 @pytest.mark.parametrize(
     'decision,saved_count,failed_count',
     [
-        ('exclude', 0, 0),
+        ('exclude', 1, 0),
         ('review', 1, 0),
         ('invalid', 0, 1),
-        ('fabricated_exclusion', 0, 1),
+        ('fabricated_exclusion', 1, 0),
         ('unknown_category', 0, 1),
     ],
 )
-async def test_filter_only_excludes_with_evidence_and_never_silently_drops_reviews(
+async def test_filter_never_excludes_and_only_fails_on_invalid_or_unknown_category(
     env, translation, decision, saved_count, failed_count
 ):
     e = env
@@ -298,7 +298,7 @@ async def test_cancelling_during_the_combined_call_never_writes_partial_results(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize('decision,expected', [('keep', 'inserted'), ('exclude', 'skipped')])
+@pytest.mark.parametrize('decision,expected', [('keep', 'inserted'), ('exclude', 'inserted')])
 async def test_kafka_handler_uses_the_same_processing_contract_before_persistence(env, translation, decision, expected):
     # Execute the actual entrypoint with transport/registry boundaries replaced;
     # no broker or production-only database is contacted.
