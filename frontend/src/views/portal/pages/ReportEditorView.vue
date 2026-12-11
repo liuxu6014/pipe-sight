@@ -112,8 +112,9 @@
     <el-dialog v-model="rewriteVisible" title="局部改写 · 预览后替换" width="min(1000px, 94vw)" :close-on-click-modal="!rewriteBusy" :close-on-press-escape="!rewriteBusy" :show-close="!rewriteBusy">
       <template v-if="rewriteDraft">
         <div class="ps-rewrite-controls"><strong>{{ rewriteDraft.sectionTitle }}</strong><el-radio-group v-model="rewriteMode" :disabled="rewriteBusy" @change="rewriteResult = ''"><el-radio-button value="polish">润色</el-radio-button><el-radio-button value="shorten">精简</el-radio-button><el-radio-button value="expand">扩写</el-radio-button></el-radio-group></div>
+        <el-input v-model="rewriteInstruction" type="textarea" :rows="2" maxlength="2000" show-word-limit clearable class="ps-rewrite-instruction" placeholder="补充自定义要求（可选），例如：把这段改得更专业、增加数据对比、改为面向管理层的表述…" :disabled="rewriteBusy" @input="rewriteResult = ''" />
         <p class="ps-rewrite-note">仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
-        <div class="ps-rewrite-comparison"><section><h3>原文</h3><pre>{{ rewriteDraft.original }}</pre></section><section><h3>改写建议</h3><p v-if="rewriteBusy" role="status">正在生成建议，原文保持不变…</p><el-input v-else-if="rewriteResult" v-model="rewriteResult" type="textarea" :rows="14" aria-label="改写建议" /><p v-else>选择改写方式，点击“生成建议”。</p></section></div>
+        <div class="ps-rewrite-comparison"><section><h3>原文</h3><pre>{{ rewriteDraft.original }}</pre></section><section><h3>改写建议</h3><p v-if="rewriteBusy" role="status">正在生成建议，原文保持不变…</p><el-input v-else-if="rewriteResult" v-model="rewriteResult" type="textarea" :rows="14" aria-label="改写建议" /><p v-else>选择改写方式或输入自定义要求，点击“生成建议”。</p></section></div>
         <el-alert v-if="rewriteError" :title="rewriteError" type="error" :closable="false" show-icon />
       </template>
       <template #footer><el-button :disabled="rewriteBusy" @click="rewriteVisible = false">取消</el-button><el-button :loading="rewriteBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成' : '生成建议' }}</el-button><el-button type="primary" :disabled="rewriteBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
@@ -177,6 +178,7 @@ const rewriteBusy = ref(false)
 const rewriteDraft = ref(null)
 const rewriteSelection = ref(null)
 const rewriteMode = ref('polish')
+const rewriteInstruction = ref('')
 const rewriteResult = ref('')
 const rewriteError = ref('')
 let rewriteSequence = 0
@@ -253,7 +255,7 @@ function openRewrite(section) {
     if (!draft) throw new Error('请先选中一段正文，或使用章节旁的“改写本章”')
     if (!isBodyParagraph('', draft.sectionTitle)) throw new Error('参考资料不参与改写')
     rewriteDraft.value = { ...draft, reportId: String(report.value.id) }
-    rewriteError.value = ''; rewriteResult.value = ''; rewriteMode.value = 'polish'
+    rewriteError.value = ''; rewriteResult.value = ''; rewriteMode.value = 'polish'; rewriteInstruction.value = ''
     rewriteVisible.value = true
   } catch (error) { ElMessage.warning(error.message) }
 }
@@ -265,7 +267,7 @@ async function generateRewrite() {
   try {
     await ensureSaved()
     if (String(report.value.id) !== draft.reportId || !sections.value.some(item => String(item.id) === draft.sectionId && item.content === draft.content)) throw new Error('原章节已修改，请重新选择后改写')
-    const response = await proposePipelineReportRewrite(draft.reportId, rewriteRequest(draft, report.value, rewriteMode.value))
+    const response = await proposePipelineReportRewrite(draft.reportId, rewriteRequest(draft, report.value, rewriteMode.value, rewriteInstruction.value))
     if (editorDisposed || sequence !== rewriteSequence || String(route.params.id) !== draft.reportId) return
     if (response.data?.revision !== report.value.revision) throw new Error('报告已发生变化，请重新生成建议')
     rewriteResult.value = response.data.text || ''
@@ -748,6 +750,7 @@ onBeforeUnmount(() => {
 .ps-report-section-editable { white-space: pre-wrap; }
 .ps-report-section-body .ps-report-citation:focus-visible { outline: 2px solid var(--ps-blue); outline-offset: 3px; border-radius: 2px; }
 .ps-rewrite-controls { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ps-rewrite-instruction { margin-bottom: 12px; }
 .ps-rewrite-note { color: var(--ps-muted); line-height: 1.6; }
 .ps-rewrite-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .ps-rewrite-comparison > section { min-width: 0; border: 1px solid var(--ps-line); border-radius: 8px; padding: 16px; }

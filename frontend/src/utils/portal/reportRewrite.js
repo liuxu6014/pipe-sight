@@ -9,9 +9,11 @@ export function makeRewriteDraft(section, text) {
   return { sectionId: String(section.id), sectionTitle: section.title, content, original: text, start, end: start + text.length }
 }
 
-export function rewriteRequest(draft, report, mode) {
+export function rewriteRequest(draft, report, mode, instruction = '') {
+  const custom = String(instruction || '').trim()
   return { sectionId: draft.sectionId, start: Array.from(draft.content.slice(0, draft.start)).length,
     end: Array.from(draft.content.slice(0, draft.end)).length, text: draft.original, mode,
+    instruction: custom || undefined,
     expectedVersion: report.versionNo, expectedRevision: report.revision }
 }
 

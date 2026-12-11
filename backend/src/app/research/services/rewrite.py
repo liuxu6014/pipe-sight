@@ -46,6 +46,8 @@ class ReportRewriteService:
             raise ServiceException(message='所选正文已变化，请重新选择后改写')
         if payload.mode not in MODES:
             raise ServiceException(message='不支持的改写方式')
+        # 用户自由输入的自定义要求优先于预设改写方式；为空时回退到预设方式。
+        task = (payload.instruction or '').strip() or MODES[payload.mode]
         template = await ResearchDao.get_template(db, report.template_id, user_id)
         from app.intelligence.services.templates import PipelineTemplateService  # noqa: PLC0415
 
@@ -68,7 +70,7 @@ class ReportRewriteService:
             request_id=f'rewrite:{uuid4()}',
             prompt=json.dumps(
                 {
-                    'task': MODES[payload.mode],
+                    'task': task,
                     'reportTitle': report.title,
                     'sectionTitle': section['title'],
                     'original': payload.text,
