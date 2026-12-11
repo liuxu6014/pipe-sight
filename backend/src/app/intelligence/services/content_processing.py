@@ -52,10 +52,10 @@ def build_processing_prompt(categories, kind) -> str:
             '【输出】本次输入为多篇文章的 JSON 数组 items（每项含 id、title、content）。只返回一个 JSON 对象，'
             '含 results 数组，results 每项严格按输入顺序对应一篇，字段：id（原样回填输入 id）、'
             'filter（含 decision：keep/review/exclude、reason、evidence）、category_id、category_name、'
-            'category_evidence、summary、entities、aiInsight、verificationQuestions。'
+            'summary、entities、aiInsight。'
             'category_id 与 category_name 是单值或 null；entities 使用 type/name 对象数组，无实体用空数组。'
             '摘要不能编造或抄写无关内容；论文仅依据标题和摘要，不声称阅读全文，不替换原始论文摘要。'
-            'aiInsight 字段缺少依据用 null；verificationQuestions 是具体待验证问题数组。',
+            'aiInsight 字段缺少依据用 null。',
         ]
     )
 
