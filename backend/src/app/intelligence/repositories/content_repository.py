@@ -183,6 +183,13 @@ class ContentDao:
                 statement = statement.where(func.left(date, 4) <= str(filters['year_to']))
             if filters.get('journal'):
                 statement = statement.where(model.journal.ilike(_contains(filters['journal']), escape='\\'))
+            if filters.get('institution'):
+                term = filters['institution']
+                partners = func.coalesce(model.ai_insight['partners'].as_string(), '')
+                institutions = func.coalesce(model.ai_insight['institutions'].as_string(), '')
+                statement = statement.where(
+                    or_(partners.ilike(_contains(term), escape='\\'), institutions.ilike(_contains(term), escape='\\'))
+                )
         return statement, date, values
 
     @classmethod

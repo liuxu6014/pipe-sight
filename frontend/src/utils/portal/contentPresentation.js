@@ -92,3 +92,13 @@ export function paperInsightParagraph(item = {}) {
     return `${passage}${index === passages.length - 1 ? '。' : '；'}`
   }).join(' ')
 }
+
+// Extract potential cooperation info from a paper's AI insight. Returns a list of
+// partner institutions and an optional cooperation-direction sentence. Never invents them.
+export function paperCooperation(item = {}) {
+  const raw = item.aiInsight || item.ai_insight || {}
+  const partnersValue = text(raw.partners || raw.partner || raw.partnerInstitutions || raw['潜在合作高校及科研院所'] || '')
+  const partners = [...new Set(partnersValue.split(/[；;、,，]/).map(value => value.trim()).filter(Boolean))]
+  const cooperation = text(raw.cooperation || raw.cooperationDirection || raw.cooperation_direction || raw['合作方向'] || '')
+  return { partners, cooperation }
+}

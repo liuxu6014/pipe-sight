@@ -17,6 +17,9 @@
         </el-select>
         <el-button v-if="hasActiveFilters" class="ps-paper-reset" :icon="RefreshLeft" @click="resetFilters">重置筛选</el-button>
       </div>
+      <div v-if="institution" class="ps-paper-institution-filter">
+        <el-tag closable effect="plain" type="warning" @close="institution = ''">机构：{{ institution }}</el-tag>
+      </div>
     </div>
     <div class="ps-content-with-filter ps-list-stack">
       <section v-loading="loading" :aria-busy="loading" class="ps-list-stack">
@@ -101,8 +104,8 @@ import { cleanSummary } from '@/utils/portal/discovery'
 import { contentCategory, collectionTime } from '@/utils/portal/contentPresentation'
 
 const portalStore = usePortalStore()
-const query = useListQuery({ q: '', year: 'all', years: [], journals: [], classification: '', page: 1, size: 10 })
-const { q: keyword, year, years: yearRange, journals, classification, page: currentPage, size: pageSize } = toRefs(query)
+const query = useListQuery({ q: '', year: 'all', years: [], journals: [], classification: '', institution: '', page: 1, size: 10 })
+const { q: keyword, year, years: yearRange, journals, classification, institution, page: currentPage, size: pageSize } = toRefs(query)
 const { inBasket, busy, toggleBasket } = useListWorkspace(portalStore, { save: savePipelineWorkspaceItem, remove: deletePipelineWorkspaceItem })
 const facets = useListRequest(() => ({}), getPipelineContentFilters)
 const categoryOptions = computed(() => [...new Set([...(facets.data.value?.paperCategories || facets.data.value?.categories || []), ...(classification.value ? [classification.value] : [])])])
@@ -131,7 +134,7 @@ const paperYears = computed(() => {
 const yearPickerOpen = ref(false)
 const draftYearFrom = ref(''), draftYearTo = ref(''), yearDraftError = ref('')
 const journal = computed({ get: () => journals.value[0] || '', set: value => { journals.value = value ? [value] : [] } })
-const hasActiveFilters = computed(() => Boolean(keyword.value || selectedYearRange.value.length || classification.value || journal.value))
+const hasActiveFilters = computed(() => Boolean(keyword.value || selectedYearRange.value.length || classification.value || journal.value || institution.value))
 // The API accepts one journal keyword; normalize legacy multi-select URLs too.
 watch(journals, values => { if (values.length > 1) journals.value = values.slice(0, 1) }, { immediate: true })
 const { data, loading, loadError, reload } = useListRequest(() => {
@@ -143,6 +146,7 @@ const { data, loading, loadError, reload } = useListRequest(() => {
       yearFrom,
       yearTo,
       journal: journal.value || undefined,
+      institution: institution.value || undefined,
       pageNum: currentPage.value,
       pageSize: pageSize.value
   }
@@ -186,8 +190,8 @@ function applyYearDraft() {
   yearPickerOpen.value = false
 }
 function resetFilters() {
-  const unchanged = !keyword.value && year.value === 'all' && !yearRange.value?.length && !journals.value.length && !classification.value && currentPage.value === 1
-  keyword.value = ''; year.value = 'all'; yearRange.value = []; journals.value = []; classification.value = ''; currentPage.value = 1
+  const unchanged = !keyword.value && year.value === 'all' && !yearRange.value?.length && !journals.value.length && !classification.value && !institution.value && currentPage.value === 1
+  keyword.value = ''; year.value = 'all'; yearRange.value = []; journals.value = []; classification.value = ''; institution.value = ''; currentPage.value = 1
   if (unchanged) reload()
 }
 async function add(paper) {
@@ -218,6 +222,8 @@ function doiUrl(paper) {
 .ps-paper-filter-row:has(> .ps-paper-reset) { --paper-reset-track: auto; }
 .ps-paper-filter-row > :deep(:is(.el-input, .el-select)) { width: 100%; min-width: 0; box-sizing: border-box; }
 .ps-paper-filter-row > .el-button { margin: 0; height: var(--el-component-size); }
+.ps-paper-institution-filter { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.ps-paper-institution-filter :deep(.el-tag) { max-width: 100%; height: auto; white-space: normal; }
 :global(.ps-paper-year-dialog.el-dialog.is-align-center) { margin-top: auto !important; }
 .ps-paper-year-form { display: grid; gap: 12px; }
 .ps-paper-year-actions { display: flex; justify-content: flex-end; margin-top: 4px; }

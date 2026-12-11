@@ -55,20 +55,23 @@ _INSIGHT_NEWS_PROMPT = (
     '禁止把宣传表述当作已验证结论，禁止猜测人物、机构或政策。'
 )
 _INSIGHT_PAPER_PROMPT = (
-    '【论文 AI 解读】返回 aiInsight 对象，含四个字段。'
-    '每个字段只用一句简短、干净的中文，直接概括原文已明确写出的要点；不要分号罗列、不要括号补注、不要堆砌细节；'
-    '缺少证据的字段用 null：'
-    'institutions（研究机构与作者，限原文已确认的归属）、research（研究问题与工作）、'
-    'effect（效果与证据）、scenario（应用场景，区分已验证应用与作者设想）。'
-    '禁止从摘要臆造全文、实验结果或商业成熟度。'
+    '【论文 AI 解读】返回 aiInsight 对象，含六个字段。'
+    'institutions、research、effect、scenario、cooperation 每个字段只用一句简短、干净的中文，'
+    '直接概括原文已明确写出的要点；不要分号罗列、不要括号补注、不要堆砌细节；缺少证据的字段用 null。'
+    'partners 仅列出原文明确写出的研究机构名称，用中文分号分隔；无明确机构用 null。'
+    '字段含义：institutions（研究机构与作者，限原文已确认的归属）、research（研究问题与工作）、'
+    'effect（效果与证据）、scenario（应用场景，区分已验证应用与作者设想）、'
+    'partners（潜在合作高校及科研院所）、cooperation（可能的合作方向，结合研究问题与场景说明可对接的技术合作方向）。'
+    '禁止从摘要臆造全文、实验结果或商业成熟度，禁止猜测原文未写出的机构。'
 )
 NEWS_INSIGHT_FIELDS = ('organization', 'people', 'policy', 'technology', 'policy_focus', 'scenario')
-PAPER_INSIGHT_FIELDS = ('institutions', 'research', 'effect', 'scenario')
+PAPER_INSIGHT_FIELDS = ('institutions', 'research', 'effect', 'scenario', 'partners', 'cooperation')
 
 _OUTPUT_ENTITIES_ONLY = '仅返回 JSON：{"entities":[{"type":"类型","name":"原文实体名"}]}。'
 _OUTPUT_PAPER = (
     '仅返回 JSON：{"entities":[{"type":"类型","name":"原文实体名"}],'
-    '"aiInsight":{"institutions":"…或 null","research":"…或 null","effect":"…或 null","scenario":"…或 null"}}。'
+    '"aiInsight":{"institutions":"…或 null","research":"…或 null","effect":"…或 null","scenario":"…或 null",'
+    '"partners":"…或 null","cooperation":"…或 null"}}。'
     '没有实体返回空数组，不要改写已有摘要。'
 )
 _OUTPUT_NEWS_INSIGHT = (
