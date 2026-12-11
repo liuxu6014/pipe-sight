@@ -111,10 +111,36 @@
     </div>
     <el-dialog v-model="rewriteVisible" title="局部改写 · 预览后替换" width="min(1000px, 94vw)" :close-on-click-modal="!rewriteBusy" :close-on-press-escape="!rewriteBusy" :show-close="!rewriteBusy">
       <template v-if="rewriteDraft">
-        <div class="ps-rewrite-controls"><strong>{{ rewriteDraft.sectionTitle }}</strong><el-radio-group v-model="rewriteMode" :disabled="rewriteBusy" @change="rewriteResult = ''"><el-radio-button value="polish">润色</el-radio-button><el-radio-button value="shorten">精简</el-radio-button><el-radio-button value="expand">扩写</el-radio-button></el-radio-group></div>
+        <div class="ps-rewrite-controls">
+          <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong></div>
+          <el-radio-group v-model="rewriteMode" :disabled="rewriteBusy" @change="rewriteResult = ''"><el-radio-button value="polish">润色</el-radio-button><el-radio-button value="shorten">精简</el-radio-button><el-radio-button value="expand">扩写</el-radio-button></el-radio-group>
+        </div>
         <el-input v-model="rewriteInstruction" type="textarea" :rows="2" maxlength="2000" show-word-limit clearable class="ps-rewrite-instruction" placeholder="补充自定义要求（可选），例如：把这段改得更专业、增加数据对比、改为面向管理层的表述…" :disabled="rewriteBusy" @input="rewriteResult = ''" />
-        <p class="ps-rewrite-note">仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
-        <div class="ps-rewrite-comparison"><section><h3>原文</h3><pre>{{ rewriteDraft.original }}</pre></section><section><h3>改写建议</h3><p v-if="rewriteBusy" role="status">正在生成建议，原文保持不变…</p><el-input v-else-if="rewriteResult" v-model="rewriteResult" type="textarea" :rows="14" aria-label="改写建议" /><p v-else>选择改写方式或输入自定义要求，点击“生成建议”。</p></section></div>
+        <p class="ps-rewrite-note"><el-icon><InfoFilled /></el-icon>仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
+        <div class="ps-rewrite-comparison">
+          <section class="ps-rewrite-pane">
+            <header class="ps-rewrite-pane-head"><h3>原文</h3><span>{{ rewriteDraft.original.length }} 字</span></header>
+            <div class="ps-rewrite-pane-body">
+              <template v-for="(line, index) in rewriteOriginalLines" :key="index">
+                <p v-if="line.kind === 'ref'" class="ps-rewrite-ref"><span class="ps-rewrite-ref-index">{{ line.marker }}</span>{{ line.title }}</p>
+                <p v-else>
+                  <template v-for="(part, partIndex) in reportCitationParts(line.text, rewriteDraft.sectionTitle, citations.length)" :key="partIndex">
+                    <sup v-if="part.citation" class="ps-rewrite-citation">{{ part.text }}</sup>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </p>
+              </template>
+            </div>
+          </section>
+          <section class="ps-rewrite-pane">
+            <header class="ps-rewrite-pane-head"><h3>改写建议</h3><span v-if="rewriteResult">{{ rewriteResult.length }} 字</span></header>
+            <div class="ps-rewrite-pane-body">
+              <div v-if="rewriteBusy" class="ps-rewrite-state" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，原文保持不变…</span></div>
+              <el-input v-else-if="rewriteResult" v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" aria-label="改写建议" />
+              <div v-else class="ps-rewrite-state"><el-icon><EditPen /></el-icon><strong>选择改写方式或输入自定义要求</strong><span>点击“生成建议”后将在这里预览</span></div>
+            </div>
+          </section>
+        </div>
         <el-alert v-if="rewriteError" :title="rewriteError" type="error" :closable="false" show-icon />
       </template>
       <template #footer><el-button :disabled="rewriteBusy" @click="rewriteVisible = false">取消</el-button><el-button :loading="rewriteBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成' : '生成建议' }}</el-button><el-button type="primary" :disabled="rewriteBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
@@ -140,7 +166,7 @@ import { vEditableText, vStableCaret } from '@/utils/portal/stableCaret'
 import { citationSentenceBounds, citationSentenceRange } from '@/utils/portal/citationHighlight'
 import { makeRewriteDraft, applyRewriteDraft, rewriteRequest } from '@/utils/portal/reportRewrite'
 import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
-import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, Grid, Link, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, EditPen, Grid, InfoFilled, Link, Loading, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
 import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
@@ -180,6 +206,19 @@ const rewriteSelection = ref(null)
 const rewriteMode = ref('polish')
 const rewriteInstruction = ref('')
 const rewriteResult = ref('')
+// 改写预览的原文：把末尾的引用脚注（[1] [标题](超长链接)）压成紧凑行，正文里的行内链接只留文字。
+const rewriteOriginalLines = computed(() => {
+  const text = String(rewriteDraft.value?.original || '')
+  return text
+    .split(/\n+/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const ref = line.match(/^\[(\d+)\]\s*\[([^\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))*\)\s*$/)
+      if (ref) return { kind: 'ref', marker: `[${ref[1]}]`, title: ref[2] }
+      return { kind: 'text', text: line.replace(/\[([^\]\n]+)\]\((?:[^()\n]|\([^()\n]*\))*\)/g, '$1') }
+    })
+})
 const rewriteError = ref('')
 let rewriteSequence = 0
 let editorDisposed = false
@@ -749,15 +788,32 @@ onBeforeUnmount(() => {
 .ps-report-section-body .ps-report-citation { cursor: pointer; color: var(--ps-blue); }
 .ps-report-section-editable { white-space: pre-wrap; }
 .ps-report-section-body .ps-report-citation:focus-visible { outline: 2px solid var(--ps-blue); outline-offset: 3px; border-radius: 2px; }
-.ps-rewrite-controls { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; }
-.ps-rewrite-instruction { margin-bottom: 12px; }
-.ps-rewrite-note { color: var(--ps-muted); line-height: 1.6; }
+.ps-rewrite-controls { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.ps-rewrite-target { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ps-rewrite-target strong { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ps-rewrite-instruction { margin-bottom: 10px; }
+.ps-rewrite-note { display: flex; align-items: center; gap: 6px; margin: 0 0 14px; color: var(--ps-muted); font-size: 13px; line-height: 1.6; }
+.ps-rewrite-note .el-icon { flex-shrink: 0; color: var(--ps-blue); }
 .ps-rewrite-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
-.ps-rewrite-comparison > section { min-width: 0; border: 1px solid var(--ps-line); border-radius: 8px; padding: 16px; }
-.ps-rewrite-comparison h3 { margin: 0 0 12px; font-size: 15px; }
-.ps-rewrite-comparison pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.8; max-height: 400px; overflow-y: auto; margin: 0; }
+.ps-rewrite-pane { display: flex; flex-direction: column; min-width: 0; height: 420px; border: 1px solid var(--ps-line); border-radius: 10px; overflow: hidden; background: #fff; }
+.ps-rewrite-pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ps-line-soft); background: var(--ps-bg-soft, #f7fafc); }
+.ps-rewrite-pane-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ps-rewrite-pane-head span { color: var(--ps-muted); font-size: 12px; }
+.ps-rewrite-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.ps-rewrite-pane-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
+.ps-rewrite-pane-body p:last-child { margin-bottom: 0; }
+.ps-rewrite-ref { display: flex; gap: 8px; padding: 6px 10px; margin: 0 0 6px; border-radius: 6px; background: var(--ps-bg-soft, #f7fafc); color: var(--ps-muted); font-size: 13px; line-height: 1.6; }
+.ps-rewrite-ref-index { flex-shrink: 0; color: var(--ps-blue); font-weight: 600; }
+.ps-rewrite-citation { color: var(--ps-blue); font-weight: 600; }
+.ps-rewrite-result-input { height: 100%; }
+.ps-rewrite-result-input :deep(.el-textarea__inner) { height: 100% !important; min-height: 100% !important; border: 0; box-shadow: none; padding: 0; font-size: 14px; line-height: 1.85; resize: none; }
+.ps-rewrite-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; color: var(--ps-muted); text-align: center; }
+.ps-rewrite-state .el-icon { font-size: 30px; color: var(--ps-line-strong, #c6d3df); }
+.ps-rewrite-state strong { font-size: 14px; font-weight: 600; color: var(--ps-ink-2); }
+.ps-rewrite-state span { font-size: 13px; }
 @media (max-width: 900px) {
   .ps-rewrite-comparison { grid-template-columns: minmax(0, 1fr); }
+  .ps-rewrite-pane { height: 300px; }
   .ps-format-toolbar { flex-wrap: wrap; }
 }
 .ps-report-section {
