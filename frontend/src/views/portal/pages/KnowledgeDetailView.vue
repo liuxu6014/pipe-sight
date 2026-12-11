@@ -68,17 +68,18 @@
       </section>
 
       <div v-else class="ps-document-detail-layout" :class="{ 'is-info-open': showInfo }">
-        <section class="ps-document-preview" aria-label="资料正文阅读区">
+        <section class="ps-document-preview" :aria-label="isPdf ? '原始文件预览' : '资料正文阅读区'">
           <div class="ps-preview-toolbar">
             <div class="ps-reader-context">
-              <strong>资料正文</strong>
-              <span>{{ parsedCharacterCount.toLocaleString('zh-CN') }} 字</span>
-              <el-select v-if="chapters.length > 1" v-model="activeChapter" aria-label="选择文档章节">
+              <strong>{{ isPdf ? '原始文件' : '资料正文' }}</strong>
+              <span v-if="isPdf">{{ document.format || document.name?.split('.').pop()?.toUpperCase() || '' }}</span>
+              <span v-else>{{ parsedCharacterCount.toLocaleString('zh-CN') }} 字</span>
+              <el-select v-if="!isPdf && chapters.length > 1" v-model="activeChapter" aria-label="选择文档章节">
                 <el-option v-for="(chapter, index) in chapters" :key="index" :label="chapter.title" :value="index" />
               </el-select>
             </div>
             <div class="ps-reader-actions">
-            <el-button-group>
+            <el-button-group v-if="!isPdf">
               <el-button :icon="ZoomOut" aria-label="缩小预览" :disabled="zoom <= 80" @click="zoom -= 10" />
               <el-button disabled>{{ zoom }}%</el-button>
               <el-button :icon="ZoomIn" aria-label="放大预览" :disabled="zoom >= 130" @click="zoom += 10" />
@@ -86,7 +87,12 @@
               <el-button :aria-expanded="showInfo" aria-controls="material-info" @click="showInfo = !showInfo">{{ showInfo ? '收起信息' : '资料信息' }}</el-button>
             </div>
           </div>
-          <article :style="{ '--ps-preview-zoom': zoom / 100 }">
+          <iframe v-if="isPdf && previewUrl" :src="previewUrl" class="ps-document-original" :title="document.name" />
+          <div v-else-if="isPdf" class="ps-preview-empty">
+            <Document /><strong>{{ previewLoading ? '正在加载原始文件…' : (previewError || '原始文件无法预览') }}</strong>
+            <span v-if="!previewLoading && !previewError">可点击「下载文件」查看原件。</span>
+          </div>
+          <article v-else :style="{ '--ps-preview-zoom': zoom / 100 }">
             <h2 v-if="chapters.length > 1">{{ chapters[activeChapter]?.title }}</h2>
             <p v-for="(paragraph, index) in activeParagraphs" :key="index">{{ paragraph }}</p>
             <div v-if="!activeParagraphs.length" class="ps-preview-empty">
@@ -125,6 +131,7 @@ import {
   deletePipelineKnowledgeDocument,
   downloadPipelineKnowledgeDocument,
   getPipelineKnowledgeDocument,
+  previewPipelineKnowledgeDocument,
   updatePipelineKnowledgeDocument,
   reparsePipelineKnowledgeDocument,
   classifyPipelineKnowledgeDocument
@@ -141,12 +148,16 @@ const zoom = ref(100)
 const showInfo = ref(false)
 const reparsing = ref(false)
 const classifying = ref(false)
+const previewUrl = ref('')
+const previewLoading = ref(false)
+const previewError = ref('')
 let parseRefreshTimer
 let detailStopped = false
 let detailRequest = 0
 
 const storeDocument = computed(() => portalStore.knowledgeDocuments.find(item => String(item.id) === String(route.params.id)) || null)
 const document = computed(() => liveDocument.value || storeDocument.value)
+const isPdf = computed(() => ['PDF', 'application/pdf'].includes(document.value?.format) || ['application/pdf'].includes(document.value?.mimeType || document.value?.mime_type))
 const parsedText = computed(() => String(document.value?.editedText ?? document.value?.edited_text ?? document.value?.extractedText ?? document.value?.extracted_text ?? document.value?.parsedText ?? document.value?.content ?? '').trim())
 const canManage = computed(() => document.value?.canManage === true)
 const classificationDescription = computed(() => document.value?.classificationError || ({
@@ -186,7 +197,7 @@ onBeforeRouteLeave(protectEdits)
 onBeforeRouteUpdate(protectEdits)
 onMounted(() => window.addEventListener('beforeunload', protectReload))
 onBeforeUnmount(() => window.removeEventListener('beforeunload', protectReload))
-onBeforeUnmount(() => { detailStopped = true; detailRequest++; clearTimeout(parseRefreshTimer) })
+onBeforeUnmount(() => { detailStopped = true; detailRequest++; clearTimeout(parseRefreshTimer); if (previewUrl.value) URL.revokeObjectURL(previewUrl.value) })
 function scheduleDetailRefresh() {
   clearTimeout(parseRefreshTimer)
   if (!detailStopped && !editVisible.value && (['解析中', '待解析', '等待解析', '待安全扫描'].includes(document.value?.status) || ['queued', 'running'].includes(document.value?.classificationStatus))) {
@@ -250,6 +261,21 @@ function downloadDocument() {
   if (!document.value?.allowDownload) return ElMessage.warning('当前资料禁止下载')
   downloadPipelineKnowledgeDocument(document.value.id, document.value.name).catch(() => {})
 }
+async function loadOriginalPreview() {
+  if (previewUrl.value) { URL.revokeObjectURL(previewUrl.value); previewUrl.value = '' }
+  previewError.value = ''
+  if (!isPdf.value || !document.value?.id) return
+  previewLoading.value = true
+  try {
+    const blob = await previewPipelineKnowledgeDocument(document.value.id)
+    if (!blob || !blob.size || !String(blob.type || '').toLowerCase().includes('pdf')) throw new Error('返回内容不是有效的 PDF')
+    previewUrl.value = URL.createObjectURL(blob)
+  } catch (error) {
+    previewError.value = error?.msg || error?.message || '原始文件预览失败，可点击「下载文件」查看原件'
+  } finally {
+    previewLoading.value = false
+  }
+}
 async function loadDocument() {
   clearTimeout(parseRefreshTimer)
   const request = ++detailRequest
@@ -259,7 +285,10 @@ async function loadDocument() {
     const res = await getPipelineKnowledgeDocument(route.params.id)
     if (detailStopped || request !== detailRequest) return
     const payload = res.data?.data || res.data
-    if (payload?.id || payload?.materialId) liveDocument.value = normalizeDocument(payload)
+    if (payload?.id || payload?.materialId) {
+      liveDocument.value = normalizeDocument(payload)
+      void loadOriginalPreview()
+    }
     else if (!storeDocument.value) loadError.value = '接口未返回该资料的详情信息。'
   } catch (error) {
     if (detailStopped || request !== detailRequest) return
@@ -357,6 +386,7 @@ watch([() => route.query.mode, () => liveDocument.value?.id], () => {
 .ps-reader-context > span { font-size: 13px; color: var(--ps-muted); }
 .ps-reader-context :deep(.el-select) { width: 200px; }
 .ps-document-preview > article { box-sizing: border-box; width: 100%; max-width: 1040px; min-height: 0; margin: 0 auto; padding: 24px 32px 32px; box-shadow: none; font-family: inherit; overflow-wrap: anywhere; }
+.ps-document-original { display: block; width: 100%; height: calc(100vh - 190px); min-height: 480px; border: 0; }
 .ps-document-preview article h2 { margin: 0 0 16px; font-size: calc(21px * var(--ps-preview-zoom, 1)); }
 .ps-document-preview article p { margin: 0 0 10px; font-size: calc(16px * var(--ps-preview-zoom, 1)); line-height: 1.75; white-space: pre-wrap; }
 .ps-document-inspector { min-width: 0; min-height: 0; overflow: auto; border-radius: 0 12px 12px 0; }

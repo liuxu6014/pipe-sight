@@ -258,6 +258,14 @@ export function downloadPipelineKnowledgeDocument(documentId, filename) {
   return downloadGet(`/pipeline/knowledge/documents/${requireBusinessId(documentId)}/download`, {}, filename || '资料文件')
 }
 
+export function previewPipelineKnowledgeDocument(documentId) {
+  return request({
+    url: `/pipeline/knowledge/documents/${requireBusinessId(documentId)}/download`,
+    method: 'get',
+    responseType: 'blob'
+  })
+}
+
 export function reparsePipelineKnowledgeDocument(documentId) {
   return request({
     url: `/pipeline/knowledge/documents/${requireBusinessId(documentId)}/retry`,
