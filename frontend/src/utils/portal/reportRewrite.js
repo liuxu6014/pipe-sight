@@ -4,7 +4,7 @@ export function makeRewriteDraft(section, text) {
   const content = String(section?.content || '')
   text = String(text || '').trim()
   const start = content.indexOf(text)
-  if (!text || text.length > 6000 || start < 0) throw new Error('请选择不超过 6000 字的正文片段')
+  if (!text || text.length > 20000 || start < 0) throw new Error('请选择不超过 20000 字的正文片段')
   if (content.indexOf(text, start + 1) >= 0) throw new Error('所选内容在本章重复出现，请扩大选择范围以明确位置')
   return { sectionId: String(section.id), sectionTitle: section.title, content, original: text, start, end: start + text.length }
 }

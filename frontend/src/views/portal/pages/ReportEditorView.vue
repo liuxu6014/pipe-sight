@@ -43,7 +43,7 @@
       </aside>
 
       <main ref="documentScrollRef" class="ps-document-editor" @scroll.passive="syncVisibleSection">
-        <div v-if="isEditing" class="ps-format-toolbar"><el-button class="ps-ui-action" v-for="tool in formatTools" :key="tool" :title="formatToolLabel(tool)" :aria-label="formatToolLabel(tool)" :disabled="isReadOnly" @click="applyFormat(tool)">{{ tool }}</el-button><span></span><el-button plain type="primary" :disabled="isReadOnly || rewriteBusy" @click="openRewrite()">局部改写</el-button><small>选中正文后改写，先预览再替换</small></div>
+        <div v-if="isEditing" class="ps-format-toolbar"><el-button class="ps-ui-action" v-for="tool in formatTools" :key="tool" :title="formatToolLabel(tool)" :aria-label="formatToolLabel(tool)" :disabled="isReadOnly" @click="applyFormat(tool)">{{ tool }}</el-button><span></span><el-button plain type="primary" :disabled="isReadOnly || rewriteBusy" @click="openRewrite()">局部改写</el-button><small>选中正文改写一段，未选中则改写当前整章，先预览再替换</small></div>
         <article class="ps-document-canvas" :class="{ 'is-read-only': isReadOnly, 'is-reference-digest': referenceDigest }">
           <div v-if="projectForm && !isEditing" class="ps-project-form-cover">
             <p>{{ projectForm.organization }}</p>
@@ -112,7 +112,7 @@
     <el-dialog v-model="rewriteVisible" title="局部改写 · 预览后替换" width="min(1000px, 94vw)" :close-on-click-modal="!rewriteBusy" :close-on-press-escape="!rewriteBusy" :show-close="!rewriteBusy">
       <template v-if="rewriteDraft">
         <div class="ps-rewrite-controls">
-          <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong></div>
+          <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong><el-tag effect="plain" :type="rewriteScope === 'section' ? 'primary' : 'success'" size="small">{{ rewriteScope === 'section' ? '改写整章' : `改写选中片段（${rewriteDraft.original.length} 字）` }}</el-tag></div>
         </div>
         <p class="ps-rewrite-note"><el-icon><InfoFilled /></el-icon>仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
         <div class="ps-rewrite-comparison">
@@ -201,6 +201,7 @@ const rewriteBusy = ref(false)
 const rewriteDraft = ref(null)
 const rewriteSelection = ref(null)
 const rewriteResult = ref('')
+const rewriteScope = ref('section')
 // 改写预览的原文：把末尾的引用脚注（[1] [标题](超长链接)）压成紧凑行，正文里的行内链接只留文字。
 const rewriteOriginalLines = computed(() => {
   const text = String(rewriteDraft.value?.original || '')
@@ -285,10 +286,18 @@ function captureRewriteSelection(section) {
 function openRewrite(section) {
   if (!isEditing.value || isReadOnly.value || rewriteBusy.value) return
   try {
-    const draft = section ? makeRewriteDraft(section, section.content) : rewriteSelection.value
-    if (!draft) throw new Error('请先选中一段正文，或使用章节旁的“改写本章”')
+    let draft = section ? makeRewriteDraft(section, section.content) : rewriteSelection.value
+    let scope = section ? 'section' : 'selection'
+    if (!draft) {
+      // 未选中正文时，自动改写当前章节整章。
+      const current = sections.value.find(item => String(item.id) === String(currentSectionId.value)) || sections.value[0]
+      if (!current) throw new Error('请先选中一段正文，或使用章节旁的“改写本章”')
+      draft = makeRewriteDraft(current, current.content)
+      scope = 'section'
+    }
     if (!isBodyParagraph('', draft.sectionTitle)) throw new Error('参考资料不参与改写')
     rewriteDraft.value = { ...draft, reportId: String(report.value.id) }
+    rewriteScope.value = scope
     rewriteError.value = ''; rewriteResult.value = ''
     rewriteVisible.value = true
   } catch (error) { ElMessage.warning(error.message) }
