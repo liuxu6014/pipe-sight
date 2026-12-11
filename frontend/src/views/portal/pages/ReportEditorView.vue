@@ -133,8 +133,8 @@
           <section class="ps-rewrite-pane">
             <header class="ps-rewrite-pane-head"><h3>改写建议<span class="ps-rewrite-pane-hint">可直接编辑</span></h3><span v-if="rewriteResult">{{ rewriteResult.length }} 字</span></header>
             <div class="ps-rewrite-pane-body">
-              <div v-if="rewriteBusy" class="ps-rewrite-state" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，原文保持不变…</span></div>
-              <el-input v-else v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" aria-label="改写建议，可直接输入" placeholder="点击下方「生成建议」自动生成，或直接在这里输入、粘贴改写内容，确认后替换原文。" />
+              <el-input v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" :disabled="rewriteBusy" aria-label="改写建议，可直接输入" placeholder="点击下方「生成建议」自动生成，或直接在这里输入、粘贴改写内容，确认后替换原文。" />
+              <div v-if="rewriteBusy" class="ps-rewrite-overlay" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，完成后替换此处内容…</span></div>
             </div>
           </section>
         </div>
@@ -297,7 +297,8 @@ async function generateRewrite() {
   if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value || !isEditing.value) return
   const draft = rewriteDraft.value
   const sequence = ++rewriteSequence
-  rewriteBusy.value = true; rewriteError.value = ''; rewriteResult.value = ''
+  // 保留右侧已有内容（可能是手动输入），只在拿到新结果后再覆盖。
+  rewriteBusy.value = true; rewriteError.value = ''
   try {
     await ensureSaved()
     if (String(report.value.id) !== draft.reportId || !sections.value.some(item => String(item.id) === draft.sectionId && item.content === draft.content)) throw new Error('原章节已修改，请重新选择后改写')
@@ -794,7 +795,7 @@ onBeforeUnmount(() => {
 .ps-rewrite-pane-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
 .ps-rewrite-pane-hint { margin-left: 8px; color: var(--ps-blue); font-size: 12px; font-weight: 400; }
 .ps-rewrite-pane-head span { color: var(--ps-muted); font-size: 12px; }
-.ps-rewrite-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
+.ps-rewrite-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; position: relative; }
 .ps-rewrite-pane-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
 .ps-rewrite-pane-body p:last-child { margin-bottom: 0; }
 .ps-rewrite-ref { display: flex; gap: 8px; padding: 6px 10px; margin: 0 0 6px; border-radius: 6px; background: var(--ps-bg-soft, #f7fafc); color: var(--ps-muted); font-size: 13px; line-height: 1.6; }
@@ -803,9 +804,7 @@ onBeforeUnmount(() => {
 .ps-rewrite-result-input { height: 100%; }
 .ps-rewrite-result-input :deep(.el-textarea__inner) { height: 100% !important; min-height: 100% !important; border: 0; box-shadow: none; padding: 0; font-size: 14px; line-height: 1.85; resize: none; }
 .ps-rewrite-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; color: var(--ps-muted); text-align: center; }
-.ps-rewrite-state .el-icon { font-size: 30px; color: var(--ps-line-strong, #c6d3df); }
-.ps-rewrite-state strong { font-size: 14px; font-weight: 600; color: var(--ps-ink-2); }
-.ps-rewrite-state span { font-size: 13px; }
+.ps-rewrite-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(255, 255, 255, 0.78); color: var(--ps-muted); font-size: 13px; }
 @media (max-width: 900px) {
   .ps-rewrite-comparison { grid-template-columns: minmax(0, 1fr); }
   .ps-rewrite-pane { height: 300px; }
