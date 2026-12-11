@@ -1,6 +1,6 @@
 {
   "version": "20261122-business-v24",
-  "revision": "20261122_report_assets_caption",
+  "revision": "20261211_search_trigram_indexes",
   "model_ddl": {
     "ai_models": {
       "columns": [
@@ -4123,14 +4123,6 @@
           "comment": "来源入队及启动开关；true启用、false停用，停用不等于当前运行已停止"
         },
         {
-          "name": "deleted_at",
-          "type": "timestamp(0) without time zone",
-          "nullable": true,
-          "default": null,
-          "identity": "",
-          "comment": "来源软删除时间；为空表示未删除，已删除来源不在来源列表展示，采集记录与资讯保留；北京时间Asia/Shanghai本地墙钟"
-        },
-        {
           "name": "created_at",
           "type": "timestamp(0) without time zone",
           "nullable": false,
@@ -4145,6 +4137,14 @@
           "default": "date_trunc('second'::text, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'::text))",
           "identity": "",
           "comment": "来源名称、采集配置或开关最近修改时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp(0) without time zone",
+          "nullable": true,
+          "default": null,
+          "identity": "",
+          "comment": "来源软删除时间；为空表示未删除，已删除来源不在来源列表展示，采集记录与资讯保留；北京时间Asia/Shanghai本地墙钟"
         }
       ],
       "checks": [
@@ -5336,6 +5336,12 @@
           "valid": true
         },
         {
+          "name": "idx_news_articles_title_trgm",
+          "definition": "CREATE INDEX idx_news_articles_title_trgm ON public.news_articles USING gin (title gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
           "name": "uk_news_articles_url",
           "definition": "CREATE UNIQUE INDEX uk_news_articles_url ON public.news_articles USING btree (md5(url))",
           "unique": true,
@@ -5558,6 +5564,24 @@
       ],
       "indexes": [
         {
+          "name": "idx_papers_abstract_trgm",
+          "definition": "CREATE INDEX idx_papers_abstract_trgm ON public.papers USING gin (abstract gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_papers_abstract_zh_trgm",
+          "definition": "CREATE INDEX idx_papers_abstract_zh_trgm ON public.papers USING gin (abstract_zh gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_papers_authors_trgm",
+          "definition": "CREATE INDEX idx_papers_authors_trgm ON public.papers USING gin (authors gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
           "name": "idx_papers_category_id",
           "definition": "CREATE INDEX idx_papers_category_id ON public.papers USING btree (category_id, rpad((published_date)::text, 10, '-01'::text) DESC, id)",
           "unique": false,
@@ -5570,8 +5594,38 @@
           "valid": true
         },
         {
+          "name": "idx_papers_institutions_trgm",
+          "definition": "CREATE INDEX idx_papers_institutions_trgm ON public.papers USING gin (((ai_insight ->> 'institutions'::text)) gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_papers_journal_trgm",
+          "definition": "CREATE INDEX idx_papers_journal_trgm ON public.papers USING gin (journal gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_papers_partners_trgm",
+          "definition": "CREATE INDEX idx_papers_partners_trgm ON public.papers USING gin (((ai_insight ->> 'partners'::text)) gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
           "name": "idx_papers_source_id",
           "definition": "CREATE INDEX idx_papers_source_id ON public.papers USING btree (source_id)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_papers_title_trgm",
+          "definition": "CREATE INDEX idx_papers_title_trgm ON public.papers USING gin (title gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_papers_title_zh_trgm",
+          "definition": "CREATE INDEX idx_papers_title_zh_trgm ON public.papers USING gin (title_zh gin_trgm_ops)",
           "unique": false,
           "valid": true
         },
@@ -5737,14 +5791,6 @@
           "comment": "图片生成或文件导出失败的脱敏简短原因"
         },
         {
-          "name": "caption",
-          "type": "text",
-          "nullable": true,
-          "default": null,
-          "identity": "",
-          "comment": "配图图注：文本模型结合报告主题与配图生成提示词写出的一句简短中文说明；图注生成失败可为空，不影响图片本身"
-        },
-        {
           "name": "created_at",
           "type": "timestamp(0) without time zone",
           "nullable": false,
@@ -5759,6 +5805,14 @@
           "default": "date_trunc('second'::text, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Shanghai'::text))",
           "identity": "",
           "comment": "资源状态或文件存储结果最近更新时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss"
+        },
+        {
+          "name": "caption",
+          "type": "text",
+          "nullable": true,
+          "default": null,
+          "identity": "",
+          "comment": "配图图注：文本模型结合报告主题与配图生成提示词写出的一句简短中文说明；图注生成失败可为空，不影响图片本身"
         }
       ],
       "checks": [
