@@ -32,6 +32,36 @@ def upgrade() -> None:
         postgresql_using='gin',
         postgresql_ops={'abstract': 'gin_trgm_ops'},
     )
+    # 中文检索实际命中 title_zh / abstract_zh（100% 覆盖），必须索引，否则中文关键词仍全表扫描。
+    op.create_index(
+        'idx_papers_title_zh_trgm',
+        'papers',
+        ['title_zh'],
+        postgresql_using='gin',
+        postgresql_ops={'title_zh': 'gin_trgm_ops'},
+    )
+    op.create_index(
+        'idx_papers_abstract_zh_trgm',
+        'papers',
+        ['abstract_zh'],
+        postgresql_using='gin',
+        postgresql_ops={'abstract_zh': 'gin_trgm_ops'},
+    )
+    # 作者与期刊：关键词搜索含 authors，列表筛选含 journal 模糊匹配。
+    op.create_index(
+        'idx_papers_authors_trgm',
+        'papers',
+        ['authors'],
+        postgresql_using='gin',
+        postgresql_ops={'authors': 'gin_trgm_ops'},
+    )
+    op.create_index(
+        'idx_papers_journal_trgm',
+        'papers',
+        ['journal'],
+        postgresql_using='gin',
+        postgresql_ops={'journal': 'gin_trgm_ops'},
+    )
     op.create_index(
         'idx_news_articles_title_trgm',
         'news_articles',
@@ -48,5 +78,9 @@ def downgrade() -> None:
     op.execute('DROP INDEX IF EXISTS idx_papers_partners_trgm')
     op.execute('DROP INDEX IF EXISTS idx_papers_institutions_trgm')
     op.drop_index('idx_news_articles_title_trgm', table_name='news_articles')
+    op.drop_index('idx_papers_journal_trgm', table_name='papers')
+    op.drop_index('idx_papers_authors_trgm', table_name='papers')
+    op.drop_index('idx_papers_abstract_zh_trgm', table_name='papers')
+    op.drop_index('idx_papers_title_zh_trgm', table_name='papers')
     op.drop_index('idx_papers_abstract_trgm', table_name='papers')
     op.drop_index('idx_papers_title_trgm', table_name='papers')
