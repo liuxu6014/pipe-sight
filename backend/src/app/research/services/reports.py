@@ -359,8 +359,10 @@ class ResearchReportService:
                 {
                     'id': wire_id(r.id),
                     'status': r.status,
+                    'kind': (r.config_snapshot or {}).get('kind') or 'illustration',
                     'position': r.position,
                     'caption': r.caption or '',
+                    'prompt': r.prompt or '',
                     'url': f'/pipeline/research/assets/{r.id}/download' if r.status == 'completed' else '',
                     'error': r.error or '',
                 }

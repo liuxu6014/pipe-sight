@@ -160,14 +160,19 @@ class ResearchReportExportService:
                     content = await asyncio.to_thread(ReportExportStorage.read, key)
                 except FileNotFoundError:
                     if row.type == 'image':
-                        content = await ModelGateway.call(
-                            db,
-                            row.config_snapshot['model'],
-                            capability='image_generate',
-                            prompt=row.prompt,
-                            request_id=row.id,
-                            task_id=row.task_id,
-                        )
+                        if (row.config_snapshot or {}).get('kind') == 'mindmap':
+                            from app.research.services.diagrams import render_mindmap_png  # noqa: PLC0415
+
+                            content = await render_mindmap_png(row.config_snapshot['structure'])
+                        else:
+                            content = await ModelGateway.call(
+                                db,
+                                row.config_snapshot['model'],
+                                capability='image_generate',
+                                prompt=row.prompt,
+                                request_id=row.id,
+                                task_id=row.task_id,
+                            )
                     else:
                         _, mime, content = await asyncio.to_thread(
                             build_file, SimpleNamespace(**row.config_snapshot['report']), ext, is_draft=False
@@ -220,7 +225,7 @@ class ResearchReportExportService:
             return cls._record_dict(row)
         if row.status != 'failed':
             raise ServiceException(message='仅失败资源可重试')
-        if row.type == 'image':
+        if row.type == 'image' and (row.config_snapshot or {}).get('kind') != 'mindmap':
             model_id = (row.config_snapshot.get('model') or {}).get('id')
             model = await ResearchDao.get_model(db, model_id) if model_id is not None else None
             if not model or not model.is_enabled or 'image_generate' not in (model.capabilities or []):

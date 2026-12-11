@@ -4,6 +4,7 @@ from typing import Annotated
 from urllib.parse import quote
 
 from fastapi import Path, Query, Request, Response
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.business_ids import wire_id
@@ -26,6 +27,7 @@ from app.research.schemas.listing import JobListQuery, ReportListQuery
 from app.research.services.application import ResearchApplicationService
 from app.research.services.digest_screening import DigestScreeningService
 from app.research.services.exports import ResearchReportExportService
+from app.research.services.diagrams import ResearchReportDiagramService
 from app.research.services.list_queries import job_page, report_page
 from app.research.services.reports import ResearchReportService
 from app.research.services.rewrite import ReportRewriteService
@@ -427,6 +429,50 @@ async def update_pipeline_research_report_diagram(
         payload=body,
     )
     return ResponseUtil.success(data=data, msg='图形已保存')
+
+
+class DiagramPromptModel(BaseModel):
+    prompt: str = Field(min_length=1, max_length=4000)
+
+
+@controller.post('/research/reports/{report_id}/concept', summary='生成报告概念图')
+async def create_report_concept_map(
+    request: Request,
+    report_id: BusinessId,
+    query_db: Annotated[AsyncSession, DBSessionDependency()],
+    current_user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    data = await ResearchReportDiagramService.create_concept(
+        query_db, user_id=current_user.user.user_id, report_id=report_id
+    )
+    return ResponseUtil.success(data=data, msg='概念图已加入生成队列')
+
+
+@controller.post('/research/reports/{report_id}/mindmap', summary='生成报告思维导图')
+async def create_report_mindmap(
+    request: Request,
+    report_id: BusinessId,
+    query_db: Annotated[AsyncSession, DBSessionDependency()],
+    current_user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    data = await ResearchReportDiagramService.create_mindmap(
+        query_db, user_id=current_user.user.user_id, report_id=report_id
+    )
+    return ResponseUtil.success(data=data, msg='思维导图已加入生成队列')
+
+
+@controller.put('/research/assets/{asset_id}/prompt', summary='修改图片提示词并重新生成')
+async def regenerate_asset_prompt(
+    request: Request,
+    asset_id: BusinessId,
+    body: DiagramPromptModel,
+    query_db: Annotated[AsyncSession, DBSessionDependency()],
+    current_user: Annotated[CurrentUserModel, CurrentUserDependency()],
+) -> Response:
+    data = await ResearchReportDiagramService.regenerate_prompt(
+        query_db, user_id=current_user.user.user_id, asset_id=asset_id, prompt=body.prompt
+    )
+    return ResponseUtil.success(data=data, msg='已按新提示词重新生成')
 
 
 @controller.get('/research/reports/{report_id}/versions', summary='查询科研报告版本')

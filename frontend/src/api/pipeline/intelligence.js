@@ -436,6 +436,20 @@ export function updatePipelineResearchReportDiagram(reportId, data) {
   })
 }
 
+export function createPipelineReportConceptMap(reportId) {
+  return request({
+    url: `/pipeline/research/reports/${requireBusinessId(reportId)}/concept`,
+    method: 'post'
+  })
+}
+
+export function createPipelineReportMindmap(reportId) {
+  return request({
+    url: `/pipeline/research/reports/${requireBusinessId(reportId)}/mindmap`,
+    method: 'post'
+  })
+}
+
 export function listPipelineResearchReportVersions(reportId) {
   return request({
     url: `/pipeline/research/reports/${requireBusinessId(reportId)}/versions`,

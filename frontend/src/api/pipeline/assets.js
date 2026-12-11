@@ -8,3 +8,6 @@ export const getReportImageBlob = id => request({
 export const retryReportImage = id => request({
   url: `/pipeline/research/assets/${encodeURIComponent(requireBusinessId(id))}/retry`, method: 'post'
 })
+export const regenerateReportImagePrompt = (id, prompt) => request({
+  url: `/pipeline/research/assets/${encodeURIComponent(requireBusinessId(id))}/prompt`, method: 'put', data: { prompt }
+})
