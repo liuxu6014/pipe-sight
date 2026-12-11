@@ -113,9 +113,9 @@
       <template v-if="rewriteDraft">
         <div class="ps-rewrite-controls">
           <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong></div>
-          <el-radio-group v-model="rewriteMode" :disabled="rewriteBusy" @change="rewriteResult = ''"><el-radio-button value="polish">润色</el-radio-button><el-radio-button value="shorten">精简</el-radio-button><el-radio-button value="expand">扩写</el-radio-button></el-radio-group>
+          <el-radio-group v-model="rewriteMode" :disabled="rewriteBusy"><el-radio-button value="polish">润色</el-radio-button><el-radio-button value="shorten">精简</el-radio-button><el-radio-button value="expand">扩写</el-radio-button></el-radio-group>
         </div>
-        <el-input v-model="rewriteInstruction" type="textarea" :rows="2" maxlength="2000" show-word-limit clearable class="ps-rewrite-instruction" placeholder="补充自定义要求（可选），例如：把这段改得更专业、增加数据对比、改为面向管理层的表述…" :disabled="rewriteBusy" @input="rewriteResult = ''" />
+        <el-input v-model="rewriteInstruction" type="textarea" :rows="2" maxlength="2000" show-word-limit clearable class="ps-rewrite-instruction" placeholder="补充自定义要求（可选），例如：把这段改得更专业、增加数据对比、改为面向管理层的表述…" :disabled="rewriteBusy" />
         <p class="ps-rewrite-note"><el-icon><InfoFilled /></el-icon>仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
         <div class="ps-rewrite-comparison">
           <section class="ps-rewrite-pane">
@@ -133,11 +133,10 @@
             </div>
           </section>
           <section class="ps-rewrite-pane">
-            <header class="ps-rewrite-pane-head"><h3>改写建议</h3><span v-if="rewriteResult">{{ rewriteResult.length }} 字</span></header>
+            <header class="ps-rewrite-pane-head"><h3>改写建议<span class="ps-rewrite-pane-hint">可直接编辑</span></h3><span v-if="rewriteResult">{{ rewriteResult.length }} 字</span></header>
             <div class="ps-rewrite-pane-body">
               <div v-if="rewriteBusy" class="ps-rewrite-state" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，原文保持不变…</span></div>
-              <el-input v-else-if="rewriteResult" v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" aria-label="改写建议" />
-              <div v-else class="ps-rewrite-state"><el-icon><EditPen /></el-icon><strong>选择改写方式或输入自定义要求</strong><span>点击“生成建议”后将在这里预览</span></div>
+              <el-input v-else v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" aria-label="改写建议，可直接输入" placeholder="点击下方「生成建议」自动生成，或直接在这里输入、粘贴改写内容，确认后替换原文。" />
             </div>
           </section>
         </div>
@@ -166,7 +165,7 @@ import { vEditableText, vStableCaret } from '@/utils/portal/stableCaret'
 import { citationSentenceBounds, citationSentenceRange } from '@/utils/portal/citationHighlight'
 import { makeRewriteDraft, applyRewriteDraft, rewriteRequest } from '@/utils/portal/reportRewrite'
 import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
-import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, EditPen, Grid, InfoFilled, Link, Loading, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, Grid, InfoFilled, Link, Loading, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
 import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
@@ -798,6 +797,7 @@ onBeforeUnmount(() => {
 .ps-rewrite-pane { display: flex; flex-direction: column; min-width: 0; height: 420px; border: 1px solid var(--ps-line); border-radius: 10px; overflow: hidden; background: #fff; }
 .ps-rewrite-pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ps-line-soft); background: var(--ps-bg-soft, #f7fafc); }
 .ps-rewrite-pane-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ps-rewrite-pane-hint { margin-left: 8px; color: var(--ps-blue); font-size: 12px; font-weight: 400; }
 .ps-rewrite-pane-head span { color: var(--ps-muted); font-size: 12px; }
 .ps-rewrite-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; }
 .ps-rewrite-pane-body p { margin: 0 0 10px; font-size: 14px; line-height: 1.85; overflow-wrap: anywhere; }
