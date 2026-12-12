@@ -62,6 +62,11 @@ STATS_LOG_INTERVAL_SECONDS = 30
 # 每批处理的文章数：受 MAX_INPUT_CHARS=20000/篇 与内容处理模型 context_chars=100000 约束，
 # 3 篇约 60K 字符，安全且摊销每次调用的固定开销。
 PROCESS_BATCH_SIZE = 3
+# 并发处理的 chunk 数：内容处理/翻译是网络 I/O 密集，并发可显著提升吞吐，
+# 避免串行等待单个 LLM 调用把整体吞吐钉死在「3 篇 / 一次调用时延」上。
+CONCURRENT_CHUNKS = 8
+# 每次 getmany 拉取的上限（每分区）：控制单批规模，使 offset 提交保持较频繁。
+PROCESS_POLL_BATCH = 30
 # 确定性拒绝：模型已返回但输出不合规（摘要/实体/JSON 等校验失败），重试无意义，
 # 应跳过该条并提交 offset，避免 consumer.seek() 回退导致分区卡死在同一篇上。
 # 与之相对，processing_model_call_failed / processing_model_unavailable 属瞬时错误，仍回退重试。
@@ -370,59 +375,76 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
         group_id=KafkaConfig.kafka_group_id,
         auto_offset_reset='earliest' if args.from_earliest else 'latest',
         enable_auto_commit=False,
-        max_poll_records=100,
+        max_poll_records=PROCESS_POLL_BATCH,
     )
     await consumer.start()
     stats = {'received': 0, 'inserted': 0, 'skipped': 0, 'errors': 0}
     last_log = monotonic()
+    sem = asyncio.Semaphore(CONCURRENT_CHUNKS)
     try:
         while not stop_event.is_set():
             try:
                 batch = await asyncio.wait_for(consumer.getmany(timeout_ms=1000), timeout=10)
             except asyncio.TimeoutError:
                 continue
-            # 每个 chunk 处理完提交一次「该 chunk 最大已处理 offset」：提交频率
-            # 与 LLM 批处理节奏一致（约每 3 篇一次），既不逐条高频、也不拖到整批末。
+            # 收集本批所有 chunk（跨分区），并发处理以提升吞吐。
+            chunks: list[list] = []
             for records in batch.values():
                 if not records:
                     continue
                 for start in range(0, len(records), PROCESS_BATCH_SIZE):
-                    if stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
+                    chunks.append(records[start : start + PROCESS_BATCH_SIZE])
+            if not chunks:
+                continue
+
+            async def _run(chunk):
+                async with sem:
+                    return await _process_batch(chunk, args)
+
+            gathered = await asyncio.gather(*(_run(c) for c in chunks), return_exceptions=True)
+
+            # 汇总每个分区的 {offset: outcome}
+            by_partition: dict[int, dict[int, str]] = {}
+            for chunk, res in zip(chunks, gathered):
+                if isinstance(res, BaseException):
+                    for msg in chunk:
+                        by_partition.setdefault(msg.partition, {})[msg.offset] = 'error'
+                    continue
+                for msg, outcome in res:
+                    stats['received'] += 1
+                    if outcome == 'inserted':
+                        stats['inserted'] += 1
+                    elif outcome == 'skipped':
+                        stats['skipped'] += 1
+                    else:
+                        stats['errors'] += 1
+                    by_partition.setdefault(msg.partition, {})[msg.offset] = outcome
+
+            # 每个分区按 offset 顺序求「连续可提交前缀」，遇到 error 停止并 seek 回退重试。
+            commit_targets: dict[TopicPartition, int] = {}
+            for partition, offmap in by_partition.items():
+                tp = TopicPartition(KafkaConfig.kafka_topic, partition)
+                last_ok: int | None = None
+                first_err: int | None = None
+                for off in sorted(offmap):
+                    if offmap[off] in ('inserted', 'skipped'):
+                        last_ok = off + 1
+                    else:
+                        first_err = off
                         break
-                    chunk = records[start : start + PROCESS_BATCH_SIZE]
-                    results = await _process_batch(chunk, args)
-                    chunk_commit: dict[TopicPartition, int] = {}
-                    chunk_blocked = False
-                    for msg, outcome in results:
-                        if stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
-                            break
-                        stats['received'] += 1
-                        tp = TopicPartition(msg.topic, msg.partition)
-                        if outcome in ('inserted', 'skipped'):
-                            if outcome == 'inserted':
-                                stats['inserted'] += 1
-                            else:
-                                stats['skipped'] += 1
-                            chunk_commit[tp] = max(chunk_commit.get(tp, 0), msg.offset + 1)
-                        else:
-                            stats['errors'] += 1
-                            # 瞬时错误：回退该分区到出错 offset，本 chunk 不再推进该分区，
-                            # 下次 poll 重试；已处理的前序消息仍会提交。
-                            if not args.dry_run:
-                                consumer.seek(tp, msg.offset)
-                            chunk_blocked = True
-                            break
-                    if chunk_commit and not args.dry_run:
-                        try:
-                            await consumer.commit(
-                                {tp: OffsetAndMetadata(off, '') for tp, off in chunk_commit.items()}
-                            )
-                        except Exception as exc:
-                            logger.warning('提交 offset 失败：%s', exc)
-                    if chunk_blocked or stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
-                        break
-                if stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
-                    break
+                if last_ok is not None:
+                    commit_targets[tp] = last_ok
+                if first_err is not None and not args.dry_run:
+                    consumer.seek(tp, first_err)
+
+            if commit_targets and not args.dry_run:
+                try:
+                    await consumer.commit(
+                        {tp: OffsetAndMetadata(off, '') for tp, off in commit_targets.items()}
+                    )
+                except Exception as exc:
+                    logger.warning('提交 offset 失败：%s', exc)
+
             if args.limit and stats['received'] >= args.limit:
                 stop_event.set()
             if monotonic() - last_log >= STATS_LOG_INTERVAL_SECONDS:
