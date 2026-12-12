@@ -156,6 +156,34 @@ services:
     networks:
       - ruoyi-network
 
+  # Kafka 内容消费端：订阅 news_pipeline，把爬虫推送的 news/wechat/paper 统一翻译、
+  # 分类、打标签后入库。独立常驻进程，与 API / 任务 Worker 解耦。
+  pipesight-kafka-consumer:
+    build:
+      context: ./backend
+      dockerfile: ../deploy/docker/backend.pg.Dockerfile
+    image: ruoyi-backend-pg:latest
+    command: ["sh", "-c", "exec pipesight-kafka-consumer --env dockerpg"]
+    environment:
+      APP_ENV: dockerpg
+      APP_RELOAD: "false"
+      APP_ROOT_PATH: /docker-api
+      DB_TYPE: postgresql
+      PYTHONPATH: /app/src:/app
+      DB_HOST: ${DATA_DB_HOST:?Set the explicit target DATA_DB_HOST}
+      DB_PORT: ${DATA_DB_PORT:-5432}
+      DB_USERNAME: ${DATA_DB_USERNAME:-postgres}
+      DB_PASSWORD: ${DATA_DB_PASSWORD:?Set DATA_DB_PASSWORD}
+      DB_DATABASE: ${DATA_DB_DATABASE:-pipesight}
+      DB_ECHO: "false"
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Provide the original JWT_SECRET_KEY}
+    depends_on:
+      pipesight-db-migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    networks:
+      - ruoyi-network
+
   # Private scanner; signatures persist across restarts and FreshClam keeps them updated.
   pipesight-clamav:
     image: clamav/clamav:1.5
