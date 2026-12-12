@@ -131,7 +131,13 @@
             </div>
           </section>
           <section class="ps-rewrite-pane">
-            <header class="ps-rewrite-pane-head"><h3>改写建议<span class="ps-rewrite-pane-hint">可直接编辑</span></h3><span v-if="rewriteResult">{{ rewriteResult.length }} 字</span></header>
+            <header class="ps-rewrite-pane-head">
+              <h3>改写建议<span class="ps-rewrite-pane-hint">可直接编辑</span></h3>
+              <div class="ps-rewrite-pane-head-right">
+                <span v-if="rewriteResult">{{ rewriteResult.length }} 字</span>
+                <el-button v-else size="small" type="primary" plain :loading="rewriteBusy" @click="generateRewrite">生成建议</el-button>
+              </div>
+            </header>
             <div class="ps-rewrite-pane-body">
               <el-input v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" :disabled="rewriteBusy" aria-label="改写建议，可直接输入" placeholder="点击下方「生成建议」自动生成，或直接在这里输入、粘贴改写内容，确认后替换原文。" />
               <div v-if="rewriteBusy" class="ps-rewrite-overlay" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，完成后替换此处内容…</span></div>
@@ -286,12 +292,14 @@ function captureRewriteSelection(section) {
 function openRewrite(section) {
   if (!isEditing.value || isReadOnly.value || rewriteBusy.value) return
   try {
+    if (section && !String(section.content || '').trim()) throw new Error('该章节暂无正文，无法改写')
     let draft = section ? makeRewriteDraft(section, section.content) : rewriteSelection.value
     let scope = section ? 'section' : 'selection'
     if (!draft) {
       // 未选中正文时，自动改写当前章节整章。
       const current = sections.value.find(item => String(item.id) === String(currentSectionId.value)) || sections.value[0]
       if (!current) throw new Error('请先选中一段正文，或使用章节旁的“改写本章”')
+      if (!String(current.content || '').trim()) throw new Error('当前章节暂无正文，无法改写')
       draft = makeRewriteDraft(current, current.content)
       scope = 'section'
     }
@@ -800,8 +808,10 @@ onBeforeUnmount(() => {
 .ps-rewrite-note .el-icon { flex-shrink: 0; color: var(--ps-blue); }
 .ps-rewrite-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .ps-rewrite-pane { display: flex; flex-direction: column; min-width: 0; height: 420px; border: 1px solid var(--ps-line); border-radius: 10px; overflow: hidden; background: #fff; }
-.ps-rewrite-pane-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ps-line-soft); background: var(--ps-bg-soft, #f7fafc); }
+.ps-rewrite-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ps-line-soft); background: var(--ps-bg-soft, #f7fafc); }
 .ps-rewrite-pane-head h3 { margin: 0; font-size: 14px; font-weight: 600; }
+.ps-rewrite-pane-head-right { display: flex; align-items: center; gap: 8px; }
+.ps-rewrite-pane-head-right span { color: var(--ps-muted); font-size: 12px; }
 .ps-rewrite-pane-hint { margin-left: 8px; color: var(--ps-blue); font-size: 12px; font-weight: 400; }
 .ps-rewrite-pane-head span { color: var(--ps-muted); font-size: 12px; }
 .ps-rewrite-pane-body { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 16px; position: relative; }
