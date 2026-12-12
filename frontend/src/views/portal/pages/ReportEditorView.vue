@@ -524,8 +524,8 @@ function updateSectionContent(event, section = currentSection.value) { if (isRea
 function formatToolLabel(tool) { return ({ H1: '一级标题', H2: '二级标题', B: '粗体', I: '斜体', '•': '无序列表', '1.': '有序列表' })[tool] || tool }
 function formatText(value, tool) {
   const text = String(value || '').trim() || ({ H1: '一级标题', H2: '二级标题', B: '粗体文本', I: '斜体文本', '•': '列表项', '1.': '列表项' })[tool] || '请输入内容'
-  if (tool === 'H1') return `**${text.replace(/^\*+|\*+$/g, '')}**`
-  if (tool === 'H2') return `**${text.replace(/^\*+|\*+$/g, '')}**`
+  if (tool === 'H1') return `# ${text.replace(/^#+\s*|\s*#+$/g, '')}`
+  if (tool === 'H2') return `## ${text.replace(/^#+\s*|\s*#+$/g, '')}`
   if (tool === 'B') return text.startsWith('**') && text.endsWith('**') ? text.slice(2, -2) : `**${text}**`
   if (tool === 'I') return text.startsWith('*') && text.endsWith('*') ? text.slice(1, -1) : `*${text}*`
   if (tool === '•') return text.split(/\n+/).map(line => /^\s*[-*+]\s+/.test(line) ? line : `- ${line}`).join('\n')
