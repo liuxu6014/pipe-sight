@@ -381,6 +381,8 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
                 batch = await asyncio.wait_for(consumer.getmany(timeout_ms=1000), timeout=10)
             except asyncio.TimeoutError:
                 continue
+            # 每个 chunk 处理完提交一次「该 chunk 最大已处理 offset」：提交频率
+            # 与 LLM 批处理节奏一致（约每 3 篇一次），既不逐条高频、也不拖到整批末。
             for records in batch.values():
                 if not records:
                     continue
@@ -389,38 +391,42 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
                         break
                     chunk = records[start : start + PROCESS_BATCH_SIZE]
                     results = await _process_batch(chunk, args)
+                    chunk_commit: dict[TopicPartition, int] = {}
+                    chunk_blocked = False
                     for msg, outcome in results:
                         if stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
                             break
                         stats['received'] += 1
-                        if outcome == 'inserted':
-                            stats['inserted'] += 1
-                        elif outcome == 'skipped':
-                            stats['skipped'] += 1
+                        tp = TopicPartition(msg.topic, msg.partition)
+                        if outcome in ('inserted', 'skipped'):
+                            if outcome == 'inserted':
+                                stats['inserted'] += 1
+                            else:
+                                stats['skipped'] += 1
+                            chunk_commit[tp] = max(chunk_commit.get(tp, 0), msg.offset + 1)
                         else:
                             stats['errors'] += 1
-                            # getmany already advanced this consumer's position. Not
-                            # committing alone would still skip the failed article on
-                            # the next poll, and a later success could commit past it.
-                            # Retry the failed offset before processing this partition.
+                            # 瞬时错误：回退该分区到出错 offset，本 chunk 不再推进该分区，
+                            # 下次 poll 重试；已处理的前序消息仍会提交。
                             if not args.dry_run:
-                                consumer.seek(TopicPartition(msg.topic, msg.partition), msg.offset)
+                                consumer.seek(tp, msg.offset)
+                            chunk_blocked = True
                             break
-                        if not args.dry_run and outcome != 'error':
-                            try:
-                                await consumer.commit(
-                                    {TopicPartition(msg.topic, msg.partition): OffsetAndMetadata(msg.offset + 1, '')}
-                                )
-                            except Exception as exc:
-                                logger.warning('提交 offset 失败：%s', exc)
-                    if stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
+                    if chunk_commit and not args.dry_run:
+                        try:
+                            await consumer.commit(
+                                {tp: OffsetAndMetadata(off, '') for tp, off in chunk_commit.items()}
+                            )
+                        except Exception as exc:
+                            logger.warning('提交 offset 失败：%s', exc)
+                    if chunk_blocked or stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
                         break
                 if stop_event.is_set() or (args.limit and stats['received'] >= args.limit):
                     break
             if args.limit and stats['received'] >= args.limit:
                 stop_event.set()
             if monotonic() - last_log >= STATS_LOG_INTERVAL_SECONDS:
-                logger.info('Kafka 消费统计：%s', stats)
+                logger.info(f'Kafka 消费统计：{stats}')
                 last_log = monotonic()
     finally:
         try:
