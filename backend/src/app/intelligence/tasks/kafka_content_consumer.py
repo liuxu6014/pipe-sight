@@ -62,6 +62,22 @@ STATS_LOG_INTERVAL_SECONDS = 30
 # 每批处理的文章数：受 MAX_INPUT_CHARS=20000/篇 与内容处理模型 context_chars=100000 约束，
 # 3 篇约 60K 字符，安全且摊销每次调用的固定开销。
 PROCESS_BATCH_SIZE = 3
+# 确定性拒绝：模型已返回但输出不合规（摘要/实体/JSON 等校验失败），重试无意义，
+# 应跳过该条并提交 offset，避免 consumer.seek() 回退导致分区卡死在同一篇上。
+# 与之相对，processing_model_call_failed / processing_model_unavailable 属瞬时错误，仍回退重试。
+PERMANENT_REJECT_CODES = frozenset(
+    {
+        'processing_input_invalid',
+        'processing_input_missing',
+        'processing_input_limit',
+        'processing_response_invalid',
+        'processing_json_invalid',
+        'processing_filter_invalid',
+        'processing_category_invalid',
+        'processing_entities_invalid',
+        'processing_summary_invalid',
+    }
+)
 
 
 def _guard_target() -> None:
@@ -292,7 +308,10 @@ async def _process_batch(messages: list, args) -> list[tuple[Any, str]]:
 
                 for source, record, msg, (category_id, failed) in zip(group['sources'], records, group['msgs'], classifications):
                     if failed:
-                        outcome_by_msg[id(msg)] = 'error'
+                        # 确定性拒绝（输出不合规）→ 跳过并提交 offset；仅瞬时错误才回退重试，
+                        # 否则 consumer.seek() 会让分区永远卡死在同一条被拒内容上。
+                        code = record.get('_processing_error_code')
+                        outcome_by_msg[id(msg)] = 'skipped' if code in PERMANENT_REJECT_CODES else 'error'
                         continue
                     if record.get('_processing_excluded'):
                         outcome_by_msg[id(msg)] = 'skipped'
