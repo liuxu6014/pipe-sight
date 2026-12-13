@@ -23,7 +23,47 @@
       <template #default><el-button plain @click="loadTemplates">重新加载</el-button></template>
     </el-alert>
     <section v-else v-loading="loading" class="template-results ws-list-scroll" aria-label="模板列表">
-      <div class="template-grid">
+      <el-table v-if="personal && filteredTemplates.length" :data="filteredTemplates" row-key="id" style="width: 100%" class="ps-template-table">
+        <el-table-column type="index" label="序号" width="72" header-align="center" align="center" :index="indexMethod" />
+        <el-table-column label="模板名称" min-width="320" header-align="center">
+          <template #default="{ row: item }">
+            <div class="ps-template-name">
+              <span class="template-document-icon"><el-icon><Document /></el-icon></span>
+              <div class="ps-template-name-copy">
+                <strong :title="item.name">{{ item.name }}</strong>
+                <small>{{ item.description || '暂无模板说明' }}</small>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="activePurpose === 'digest' ? '适用周期' : '报告类型'" min-width="150" header-align="center" align="center">
+          <template #default="{ row: item }">{{ reportTypeLabel(item) }}</template>
+        </el-table-column>
+        <el-table-column label="文本模型" min-width="130" header-align="center" align="center">
+          <template #default="{ row: item }">{{ modelLabel(item.modelId) }}</template>
+        </el-table-column>
+        <el-table-column v-if="activePurpose !== 'digest'" label="章节结构" min-width="110" header-align="center" align="center">
+          <template #default="{ row: item }">{{ item.sections?.length ? `${item.sections.length} 个章节` : '未配置' }}</template>
+        </el-table-column>
+        <el-table-column label="状态" min-width="90" header-align="center" align="center">
+          <template #default="{ row: item }"><el-tag :type="statusTag(item.status)" effect="light">{{ statusLabel(item.status) }}</el-tag></template>
+        </el-table-column>
+        <el-table-column label="最近更新" min-width="170" header-align="center" align="center">
+          <template #default="{ row: item }">{{ item.updatedAt || '—' }}</template>
+        </el-table-column>
+        <el-table-column label="操作" min-width="290" header-align="center" align="center">
+          <template #default="{ row: item }">
+            <div class="ps-template-actions">
+              <el-button v-if="canSaveTemplate && !item.isDeleted" type="primary" plain :icon="Edit" @click="editTemplate(item)">编辑</el-button>
+              <el-button :icon="View" @click="previewTemplate(item)">预览</el-button>
+              <el-button v-if="canSaveTemplate && !item.isDeleted" :disabled="saving" @click="toggleTemplate(item)">{{ item.isEnabled ? '停用' : '启用' }}</el-button>
+              <el-button v-if="personal && !item.isDeleted" type="danger" plain :disabled="saving" @click="removeTemplate(item)">删除</el-button>
+              <el-button v-if="personal && item.isDeleted" type="primary" plain :disabled="saving" @click="restoreTemplate(item)">恢复</el-button>
+            </div>
+          </template>
+        </el-table-column>
+      </el-table>
+      <div v-else-if="!personal" class="template-grid">
         <article v-for="item in filteredTemplates" :key="item.id" class="template-card">
           <div class="template-card-main">
             <header class="template-card-head">
@@ -169,6 +209,7 @@ const templatePurposes = [{ label: '科研报告', value: 'research' }, { label:
 const digestCadences = { all: '周报和月报', weekly: '周报', monthly: '月报' }
 const currentPage = ref(1), pageSize = ref(10), total = ref(0), categoryCounts = ref({})
 let listRequest = 0, searchTimer
+function indexMethod(index) { return (currentPage.value - 1) * pageSize.value + index + 1 }
 const editorVisible = ref(false), previewVisible = ref(false), previewingTemplate = ref(null), editingTemplate = ref(null)
 const saving = ref(false), loading = ref(false), templateError = ref('')
 const canSaveTemplate = computed(() => personal || checkPermi(['pipeline:template:save']))
@@ -355,6 +396,16 @@ onMounted(() => { loadTemplates(); loadModels() })
 .template-section-prompt { grid-column: 2 / -1; }
 .template-card-actions .el-button { margin: 0; }
 .template-result-count { color: var(--ps-muted, #526277); font-size: 13px; padding: 10px 16px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 8px; }
+.ps-template-table :deep(.el-table__cell) { padding-block: 12px; }
+.ps-template-table :deep(th.el-table__cell) { padding-block: 10px; color: var(--ps-muted, #526277); font-size: 12px; font-weight: 500; }
+.ps-template-table :deep(.cell) { padding-inline: 16px; }
+.ps-template-table :deep(.el-table__inner-wrapper::before) { display: none; }
+.ps-template-name { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.ps-template-name-copy { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ps-template-name-copy strong { color: var(--el-text-color-primary); font-size: 15px; font-weight: 600; line-height: 1.6; overflow-wrap: anywhere; }
+.ps-template-name-copy small { color: var(--ps-muted, #526277); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.ps-template-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.ps-template-actions .el-button { margin: 0; }
 .is-personal {
  display: flex; flex-direction: column; overflow: hidden;
  border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper);
