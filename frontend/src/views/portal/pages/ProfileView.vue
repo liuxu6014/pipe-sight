@@ -125,8 +125,7 @@ onBeforeUnmount(() => { active = false; generation += 1; resetPassword() })
 .ps-profile-page > :deep(.ps-page-header) { min-height: 0; margin: 0; }
 .ps-profile-panel {
   --ps-profile-inset: clamp(16px, 2.5cqi, 32px);
-  --ps-profile-label-width: clamp(120px, 15cqi, 180px);
-  --ps-profile-input-width: 420px;
+  --ps-profile-label-width: clamp(96px, 10cqi, 132px);
   overflow: hidden;
   border: 1px solid var(--ps-line);
   border-radius: 12px;
@@ -138,9 +137,10 @@ onBeforeUnmount(() => { active = false; generation += 1; resetPassword() })
 .ps-profile-panel > .ps-profile-form, .ps-profile-security { padding: 20px var(--ps-profile-inset); }
 .ps-profile-panel h2 { margin: 0 0 12px; color: var(--ps-ink); font-size: 17px; line-height: 1.4; }
 .ps-profile-account h2 { margin-bottom: 4px; font-size: 19px; }
+.ps-profile-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(24px, 3.5cqi, 56px); }
 .ps-profile-fields :deep(.el-form-item) {
   display: grid;
-  grid-template-columns: var(--ps-profile-label-width) minmax(0, var(--ps-profile-input-width));
+  grid-template-columns: var(--ps-profile-label-width) minmax(0, 1fr);
   align-items: center;
   margin: 0;
   padding-block: 10px;
@@ -160,6 +160,9 @@ onBeforeUnmount(() => { active = false; generation += 1; resetPassword() })
 .ps-profile-security :deep(.el-collapse-item__header:hover) { background: var(--el-fill-color-lighter); }
 .ps-profile-security :deep(.el-collapse-item__content) { padding-bottom: 16px; }
 .ps-profile-password-form { padding-top: 4px; }
+@container workspace (max-width: 900px) {
+  .ps-profile-fields { grid-template-columns: minmax(0, 1fr); }
+}
 @container workspace (max-width: 540px) {
   .ps-profile-panel { --ps-profile-label-width: 0px; }
   .ps-profile-fields :deep(.el-form-item) { grid-template-columns: minmax(0, 1fr); gap: 4px; }
