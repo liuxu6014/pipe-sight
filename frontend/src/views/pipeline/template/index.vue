@@ -420,13 +420,23 @@ onMounted(() => { loadTemplates(); loadModels() })
 }
 .is-personal .template-toolbar { order: 2; flex: 1 1 380px; margin-left: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
 .is-personal .template-toolbar :deep(.el-input__wrapper),
-.is-personal .template-toolbar :deep(.el-select__wrapper) { border-radius: 6px; }
+.is-personal .template-toolbar :deep(.el-select__wrapper) {
+ min-height: 36px; border-radius: 6px;
+ box-shadow: 0 0 0 1px var(--el-border-color) inset;
+ transition: box-shadow .15s;
+}
+.is-personal .template-toolbar :deep(.el-input__wrapper:hover),
+.is-personal .template-toolbar :deep(.el-select__wrapper:hover) {
+ box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+}
+.is-personal .template-toolbar :deep(.el-input__wrapper.is-focus),
 .is-personal .template-toolbar :deep(.el-input__wrapper:focus-within),
-.is-personal .template-toolbar :deep(.el-select__wrapper:focus-within),
-.is-personal .template-toolbar :deep(.el-select__wrapper.is-focused) {
+.is-personal .template-toolbar :deep(.el-select__wrapper.is-focused),
+.is-personal .template-toolbar :deep(.el-select__wrapper:focus-within) {
  outline: none;
  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
+.is-personal .template-toolbar > .el-button { min-height: 36px; }
 .is-personal .template-categories { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; }
 .is-personal .template-type-select { flex: 0 0 168px; width: 168px; }
 .is-personal .template-purpose-select { flex: 0 0 140px; width: 140px; }
