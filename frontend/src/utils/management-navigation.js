@@ -1,12 +1,12 @@
 // 仅投影后端已授权菜单，不参与路由注册或接口授权。
 const MODULES = [
   { key: 'home', title: '管理首页', icon: 'dashboard', direct: true },
-  { key: 'users', title: '用户管理', icon: 'user' },
-  { key: 'collection', title: '采集管理', icon: 'link', direct: true },
-  { key: 'data', title: '情报查询', icon: 'documentation', direct: true },
+  { key: 'users', title: '用户管理', icon: 'peoples' },
+  { key: 'collection', title: '采集管理', icon: 'guide', direct: true },
+  { key: 'data', title: '情报查询', icon: 'search', direct: true },
   { key: 'reports', title: '报告管理', icon: 'documentation', direct: true },
-  { key: 'digests', title: '简报管理', icon: 'documentation', direct: true },
-  { key: 'templates', title: '模板管理', icon: 'documentation', direct: true },
+  { key: 'digests', title: '简报管理', icon: 'clipboard', direct: true },
+  { key: 'templates', title: '模板管理', icon: 'form', direct: true },
   { key: 'model', title: '模型管理', icon: 'ai-model', direct: true },
   { key: 'categoryPrompts', title: '类别提示词', icon: 'dict', direct: true },
   { key: 'settings', title: '系统配置', icon: 'system' },
