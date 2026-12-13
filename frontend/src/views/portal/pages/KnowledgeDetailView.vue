@@ -68,18 +68,18 @@
       </section>
 
       <div v-else class="ps-document-detail-layout" :class="{ 'is-info-open': showInfo }">
-        <section class="ps-document-preview" :aria-label="isPdf ? '原始文件预览' : '资料正文阅读区'">
+        <section class="ps-document-preview" :aria-label="originalRendered ? '原始文件预览' : '资料正文阅读区'">
           <div class="ps-preview-toolbar">
             <div class="ps-reader-context">
-              <strong>{{ isPdf ? '原始文件' : '资料预览' }}</strong>
-              <span v-if="isPdf">{{ document.format || document.name?.split('.').pop()?.toUpperCase() || '' }}</span>
+              <strong>{{ originalRendered ? '原始文件' : '资料预览' }}</strong>
+              <span v-if="originalRendered">{{ originalFormatLabel }}</span>
               <span v-else>{{ parsedCharacterCount.toLocaleString('zh-CN') }} 字</span>
-              <el-select v-if="!isPdf && chapters.length > 1" v-model="activeChapter" aria-label="选择文档章节">
+              <el-select v-if="originalKind === 'plain' && chapters.length > 1" v-model="activeChapter" aria-label="选择文档章节">
                 <el-option v-for="(chapter, index) in chapters" :key="index" :label="chapter.title" :value="index" />
               </el-select>
             </div>
             <div class="ps-reader-actions">
-            <el-button-group v-if="!isPdf">
+            <el-button-group v-if="originalKind === 'plain'">
               <el-button :icon="ZoomOut" aria-label="缩小预览" :disabled="zoom <= 80" @click="zoom -= 10" />
               <el-button disabled>{{ zoom }}%</el-button>
               <el-button :icon="ZoomIn" aria-label="放大预览" :disabled="zoom >= 130" @click="zoom += 10" />
@@ -87,27 +87,50 @@
               <el-button :aria-expanded="showInfo" aria-controls="material-info" @click="showInfo = !showInfo">{{ showInfo ? '收起信息' : '资料信息' }}</el-button>
             </div>
           </div>
-          <div v-if="!isPdf" class="ps-original-file-card" aria-label="原始文件">
-            <span class="ps-original-file-icon">{{ originalFormatLabel }}</span>
-            <div class="ps-original-file-copy">
-              <strong :title="document.name">{{ document.name }}</strong>
-              <small>原始文件 · {{ originalFormatLabel }}{{ document.allowDownload === false ? ' · 当前不可下载' : '' }}</small>
+
+          <template v-if="originalKind === 'pdf'">
+            <iframe v-if="previewUrl" :src="previewUrl" class="ps-document-original" :title="document.name" />
+            <div v-else class="ps-preview-empty">
+              <Document /><strong>{{ previewLoading ? '正在加载原始文件…' : (previewError || '原始文件无法预览') }}</strong>
+              <span v-if="!previewLoading && !previewError">可点击「下载文件」查看原件。</span>
             </div>
-            <el-button v-if="document.allowDownload !== false" :icon="Download" @click="downloadDocument">下载原文件</el-button>
-          </div>
-          <div v-if="!isPdf" class="ps-preview-reader-head"><strong>资料正文</strong><span>解析文本，供检索与报告引用</span></div>
-          <iframe v-if="isPdf && previewUrl" :src="previewUrl" class="ps-document-original" :title="document.name" />
-          <div v-else-if="isPdf" class="ps-preview-empty">
-            <Document /><strong>{{ previewLoading ? '正在加载原始文件…' : (previewError || '原始文件无法预览') }}</strong>
-            <span v-if="!previewLoading && !previewError">可点击「下载文件」查看原件。</span>
-          </div>
-          <article v-else :style="{ '--ps-preview-zoom': zoom / 100 }">
-            <h2 v-if="chapters.length > 1">{{ chapters[activeChapter]?.title }}</h2>
-            <p v-for="(paragraph, index) in activeParagraphs" :key="index">{{ paragraph }}</p>
-            <div v-if="!activeParagraphs.length" class="ps-preview-empty">
-              <Document /><strong>该章节暂无可展示文本</strong><span>解析结果生成后会自动显示在这里。</span>
+          </template>
+
+          <div v-else-if="originalKind === 'docx'" v-loading="previewLoading" class="ps-docx-preview">
+            <div ref="docxContainer" class="ps-docx-body" />
+            <div v-if="!previewLoading && previewError" class="ps-preview-empty">
+              <Document /><strong>{{ previewError }}</strong><span>可点击右上角「下载文件」查看原件。</span>
             </div>
-          </article>
+          </div>
+
+          <div v-else-if="originalKind === 'sheet'" v-loading="previewLoading" class="ps-sheet-preview">
+            <section v-for="sheet in sheetBooks" :key="sheet.name">
+              <h3>{{ sheet.name }}</h3>
+              <table><tbody><tr v-for="(row, rowIndex) in sheet.rows" :key="rowIndex"><td v-for="(cell, cellIndex) in row" :key="cellIndex">{{ cell }}</td></tr></tbody></table>
+            </section>
+            <div v-if="!previewLoading && !sheetBooks.length" class="ps-preview-empty">
+              <Document /><strong>{{ previewError || '表格无法预览' }}</strong><span>可点击右上角「下载文件」查看原件。</span>
+            </div>
+          </div>
+
+          <template v-else>
+            <div v-if="originalKind === 'other'" class="ps-original-file-card" aria-label="原始文件">
+              <span class="ps-original-file-icon">{{ originalFormatLabel }}</span>
+              <div class="ps-original-file-copy">
+                <strong :title="document.name">{{ document.name }}</strong>
+                <small>原始文件 · {{ originalFormatLabel }}{{ document.allowDownload === false ? ' · 当前不可下载' : '' }}</small>
+              </div>
+              <el-button v-if="document.allowDownload !== false" :icon="Download" @click="downloadDocument">下载原文件</el-button>
+            </div>
+            <div v-if="originalKind === 'other'" class="ps-preview-reader-head"><strong>资料正文</strong><span>解析文本，供检索与报告引用</span></div>
+            <article :style="{ '--ps-preview-zoom': zoom / 100 }">
+              <h2 v-if="chapters.length > 1">{{ chapters[activeChapter]?.title }}</h2>
+              <p v-for="(paragraph, index) in activeParagraphs" :key="index">{{ paragraph }}</p>
+              <div v-if="!activeParagraphs.length" class="ps-preview-empty">
+                <Document /><strong>该章节暂无可展示文本</strong><span>解析结果生成后会自动显示在这里。</span>
+              </div>
+            </article>
+          </template>
         </section>
 
         <aside v-if="showInfo" id="material-info" class="ps-document-inspector" aria-label="资料信息">
@@ -126,9 +149,11 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { renderAsync } from 'docx-preview'
+import * as XLSX from 'xlsx'
 import { ArrowLeft, Document, Download, Edit, Loading, MoreFilled, WarningFilled, ZoomIn, ZoomOut } from '@element-plus/icons-vue'
 import { useMaterialEditor } from '@/utils/portal/materialEditor'
 import { returnFromKnowledgeDetail } from '@/utils/portal/openContent'
@@ -166,7 +191,20 @@ let detailRequest = 0
 
 const storeDocument = computed(() => portalStore.knowledgeDocuments.find(item => String(item.id) === String(route.params.id)) || null)
 const document = computed(() => liveDocument.value || storeDocument.value)
-const isPdf = computed(() => ['PDF', 'application/pdf'].includes(document.value?.format) || ['application/pdf'].includes(document.value?.mimeType || document.value?.mime_type))
+const docxContainer = ref(null)
+const sheetBooks = ref([])
+const originalKind = computed(() => {
+  const fmt = String(document.value?.format || '').toUpperCase()
+  const ext = String(document.value?.name || '').split('.').pop()?.toUpperCase() || ''
+  const mime = String(document.value?.mimeType || document.value?.mime_type || '').toLowerCase()
+  const key = mime === 'application/pdf' ? 'PDF' : fmt === 'FILE' || !fmt ? ext : fmt
+  if (key === 'PDF') return 'pdf'
+  if (key === 'DOCX' || key === 'DOC') return 'docx'
+  if (key === 'XLSX' || key === 'XLS' || key === 'CSV') return 'sheet'
+  if (key === 'TXT' || key === 'MD' || key === 'MARKDOWN') return 'plain'
+  return 'other'
+})
+const originalRendered = computed(() => ['pdf', 'docx', 'sheet'].includes(originalKind.value))
 const parsedText = computed(() => String(document.value?.editedText ?? document.value?.edited_text ?? document.value?.extractedText ?? document.value?.extracted_text ?? document.value?.parsedText ?? document.value?.content ?? '').trim())
 const canManage = computed(() => document.value?.canManage === true)
 const classificationDescription = computed(() => document.value?.classificationError || ({
@@ -274,12 +312,28 @@ function downloadDocument() {
 async function loadOriginalPreview() {
   if (previewUrl.value) { URL.revokeObjectURL(previewUrl.value); previewUrl.value = '' }
   previewError.value = ''
-  if (!isPdf.value || !document.value?.id) return
+  sheetBooks.value = []
+  const kind = originalKind.value
+  if (!['pdf', 'docx', 'sheet'].includes(kind) || !document.value?.id) return
   previewLoading.value = true
   try {
     const blob = await previewPipelineKnowledgeDocument(document.value.id)
-    if (!blob || !blob.size || !String(blob.type || '').toLowerCase().includes('pdf')) throw new Error('返回内容不是有效的 PDF')
-    previewUrl.value = URL.createObjectURL(blob)
+    if (!blob || !blob.size) throw new Error('原始文件为空')
+    if (kind === 'pdf') {
+      if (!String(blob.type || '').toLowerCase().includes('pdf')) throw new Error('返回内容不是有效的 PDF')
+      previewUrl.value = URL.createObjectURL(blob)
+    } else if (kind === 'docx') {
+      await nextTick()
+      if (!docxContainer.value) throw new Error('预览容器未就绪')
+      docxContainer.value.innerHTML = ''
+      await renderAsync(blob, docxContainer.value, null, { className: 'docx', inWrapper: true, breakPages: true, ignoreHeight: true })
+    } else {
+      const workbook = XLSX.read(await blob.arrayBuffer(), { type: 'array' })
+      sheetBooks.value = workbook.SheetNames.map(name => ({
+        name,
+        rows: XLSX.utils.sheet_to_json(workbook.Sheets[name], { header: 1, raw: false, defval: '', blankrows: false })
+      }))
+    }
   } catch (error) {
     previewError.value = error?.msg || error?.message || '原始文件预览失败，可点击「下载文件」查看原件'
   } finally {
@@ -390,6 +444,15 @@ watch([() => route.query.mode, () => liveDocument.value?.id], () => {
 .ps-document-detail-layout { height: max(360px, calc(100dvh - 220px)); min-height: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr); background: #fff; }
 .ps-document-detail-layout.is-info-open { grid-template-columns: minmax(0, 1fr) 280px; }
 .ps-document-preview { min-width: 0; min-height: 0; overflow: auto; background: #fff; border-radius: 12px; }
+.ps-docx-preview { min-height: 320px; padding: 16px 24px 32px; background: #f4f6f8; }
+.ps-docx-body :deep(.docx-wrapper) { padding: 0 !important; background: transparent !important; }
+.ps-docx-body :deep(.docx-wrapper > section.docx) { box-shadow: 0 1px 4px rgba(15, 23, 42, .12); margin: 0 auto 16px; }
+.ps-sheet-preview { padding: 16px 24px 32px; overflow: auto; }
+.ps-sheet-preview section + section { margin-top: 24px; }
+.ps-sheet-preview h3 { margin: 0 0 10px; font-size: 15px; font-weight: 600; color: var(--ps-ink, #1f2937); }
+.ps-sheet-preview table { border-collapse: collapse; font-size: 13px; }
+.ps-sheet-preview td { border: 1px solid var(--ps-line, #e5e7eb); padding: 5px 10px; white-space: nowrap; max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.ps-sheet-preview tr:first-child td { background: var(--el-fill-color-light, #f5f7fa); font-weight: 600; }
 .ps-original-file-card { display: flex; align-items: center; gap: 14px; margin: 16px 32px 0; padding: 14px 16px; border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper, #fff); }
 .ps-original-file-icon { flex: 0 0 44px; height: 48px; display: grid; place-items: center; border-radius: 8px; background: var(--ps-blue-soft, #e8f1fa); color: var(--ps-blue, #1f64a6); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
 .ps-original-file-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
