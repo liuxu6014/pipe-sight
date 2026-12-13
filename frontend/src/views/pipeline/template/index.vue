@@ -1,5 +1,6 @@
 <template>
   <div class="app-container pipeline-page pipeline-template-page ws-list-page" :class="{ 'is-personal': personal }">
+    <div class="template-filter-bar">
     <nav class="template-purposes" aria-label="模板用途">
       <el-segmented v-model="activePurpose" :options="templatePurposes" aria-label="模板用途" />
     </nav>
@@ -18,6 +19,7 @@
         <template #default="{ item }"><el-icon class="template-category-icon"><component :is="item.icon" /></el-icon><span>{{ item.name }}</span></template>
       </el-segmented>
     </nav>
+    </div>
     <el-alert v-if="templateError" type="warning" show-icon :closable="false" class="template-load-error">
       <template #title>{{ templateError }}</template>
       <template #default><el-button plain @click="loadTemplates">重新加载</el-button></template>
@@ -51,7 +53,7 @@
         <el-table-column label="最近更新" min-width="170" header-align="center" align="center">
           <template #default="{ row: item }">{{ item.updatedAt || '—' }}</template>
         </el-table-column>
-        <el-table-column label="操作" min-width="290" header-align="center" align="center">
+        <el-table-column label="操作" min-width="360" header-align="center" align="center">
           <template #default="{ row: item }">
             <div class="ps-template-actions">
               <el-button v-if="canSaveTemplate && !item.isDeleted" type="primary" plain :icon="Edit" @click="editTemplate(item)">编辑</el-button>
@@ -348,21 +350,21 @@ onMounted(() => { loadTemplates(); loadModels() })
 }
 .template-contract-note { margin-bottom: 14px; }
 .template-purposes { flex-shrink: 0; padding: 10px 0 0; }
-.is-personal > .template-purposes { padding: 14px 20px 0; border-bottom: 1px solid var(--ps-line); }
-.is-personal > .template-purposes :deep(.el-segmented) {
- --el-segmented-bg-color: transparent;
- --el-segmented-item-selected-bg-color: transparent;
+.is-personal > .template-filter-bar {
+ display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px;
+ padding: 12px 20px; border-bottom: 1px solid var(--ps-line);
+}
+.is-personal .template-purposes { order: 0; padding: 0; border: 0; }
+.is-personal .template-purposes :deep(.el-segmented) {
+ --el-segmented-bg-color: var(--el-fill-color-light);
+ --el-segmented-item-selected-bg-color: var(--el-bg-color);
  --el-segmented-item-selected-color: var(--ps-blue, #1f64a6);
- background: transparent; padding: 0; border-radius: 0;
+ padding: 3px; border-radius: 8px;
 }
-.is-personal > .template-purposes :deep(.el-segmented__group) { gap: 28px; }
-.is-personal > .template-purposes :deep(.el-segmented__item) {
- padding: 4px 0 10px; font-size: 15px; font-weight: 600; color: var(--ps-muted, #526277);
- border-radius: 0; box-shadow: inset 0 -2px 0 transparent;
+.is-personal .template-purposes :deep(.el-segmented__item) {
+ padding: 4px 12px; font-size: 13px; font-weight: 500; color: var(--ps-muted, #526277);
 }
-.is-personal > .template-purposes :deep(.el-segmented__item.is-selected) {
- color: var(--ps-blue, #1f64a6); box-shadow: inset 0 -2px 0 currentColor;
-}
+.is-personal .template-purposes :deep(.el-segmented__item.is-selected) { font-weight: 600; }
 .template-toolbar {
  display: flex; align-items: center; gap: 10px; padding: 12px 16px;
  background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 8px;
@@ -410,25 +412,25 @@ onMounted(() => { loadTemplates(); loadModels() })
  display: flex; flex-direction: column; overflow: hidden;
  border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper);
 }
-.is-personal > .template-toolbar { flex-shrink: 0; padding: 14px 20px 10px; border: 0; border-radius: 0; background: transparent; }
-.is-personal > .template-toolbar :deep(.el-input__wrapper),
-.is-personal > .template-toolbar :deep(.el-select__wrapper) { border-radius: 6px; }
-.is-personal > .template-toolbar :deep(.el-input__wrapper:focus-within),
-.is-personal > .template-toolbar :deep(.el-select__wrapper:focus-within),
-.is-personal > .template-toolbar :deep(.el-select__wrapper.is-focused) {
+.is-personal .template-toolbar { order: 2; flex: 1 1 380px; margin-left: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
+.is-personal .template-toolbar :deep(.el-input__wrapper),
+.is-personal .template-toolbar :deep(.el-select__wrapper) { border-radius: 6px; }
+.is-personal .template-toolbar :deep(.el-input__wrapper:focus-within),
+.is-personal .template-toolbar :deep(.el-select__wrapper:focus-within),
+.is-personal .template-toolbar :deep(.el-select__wrapper.is-focused) {
  outline: none;
  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
-.is-personal > .template-categories { flex-shrink: 0; padding: 0 20px 12px; }
-.is-personal > .template-categories :deep(.el-segmented) {
+.is-personal .template-categories { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; }
+.is-personal .template-categories :deep(.el-segmented) {
  --el-segmented-bg-color: transparent;
  --el-segmented-item-selected-bg-color: var(--ps-blue-soft, #e8f1fa);
  --el-segmented-item-selected-color: var(--ps-blue, #1f64a6);
  padding: 0; min-height: 30px;
 }
-.is-personal > .template-categories :deep(.el-segmented__item) { font-size: 13px; }
-.is-personal > .template-categories :deep(.el-segmented__item:not(.is-selected)) { color: var(--ps-muted, #526277); }
-.is-personal > .template-categories :deep(.el-segmented__item.is-selected) .template-category-icon { color: inherit; }
+.is-personal .template-categories :deep(.el-segmented__item) { font-size: 13px; }
+.is-personal .template-categories :deep(.el-segmented__item:not(.is-selected)) { color: var(--ps-muted, #526277); }
+.is-personal .template-categories :deep(.el-segmented__item.is-selected) .template-category-icon { color: inherit; }
 .is-personal > .template-results { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px; }
 .is-personal .template-grid { display: block; }
 .is-personal .template-card {
@@ -448,19 +450,19 @@ onMounted(() => { loadTemplates(); loadModels() })
 .is-personal > .template-result-count { flex-shrink: 0; border: 0; border-top: 1px solid var(--ps-line); border-radius: 0; padding: 12px 20px; }
 .is-personal .template-load-error { margin: 16px 20px; }
 @container workspace (max-width: 760px) {
- .is-personal > .template-toolbar { flex-wrap: wrap; }
- .is-personal > .template-toolbar .el-input { flex-basis: 100%; min-width: 0; }
- .is-personal > .template-toolbar .el-select { flex: 1 1 100px; width: auto; }
+ .is-personal .template-toolbar { flex: 1 1 100%; flex-wrap: wrap; }
+ .is-personal .template-toolbar .el-input { flex-basis: 100%; min-width: 0; }
+ .is-personal .template-toolbar .el-select { flex: 1 1 100px; width: auto; }
  .is-personal .template-card { grid-template-columns: minmax(0, 1fr); gap: 14px; }
  .is-personal .template-card-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 42px; }
  .is-personal .template-card-actions .el-button { min-height: 44px; }
- .is-personal > .template-toolbar .el-button { min-height: 44px; }
- .is-personal > .template-toolbar :deep(.el-input__wrapper),
- .is-personal > .template-toolbar :deep(.el-select__wrapper) { min-height: 44px; }
+ .is-personal .template-toolbar .el-button { min-height: 44px; }
+ .is-personal .template-toolbar :deep(.el-input__wrapper),
+ .is-personal .template-toolbar :deep(.el-select__wrapper) { min-height: 44px; }
 }
 @container workspace (max-width: 480px) {
- .is-personal > .template-toolbar { padding: 12px; gap: 8px; }
- .is-personal > .template-categories { padding-inline: 12px; }
+ .is-personal .template-filter-bar { padding: 12px; }
+ .is-personal .template-categories { padding-inline: 12px; }
  .is-personal > .template-results { padding-inline: 12px; }
  .is-personal .template-description, .is-personal .template-metadata { margin-left: 0; }
  .is-personal .template-card-actions { padding-left: 0; }
