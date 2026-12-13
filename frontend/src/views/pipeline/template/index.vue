@@ -1,14 +1,14 @@
 <template>
   <div class="app-container pipeline-page pipeline-template-page ws-list-page" :class="{ 'is-personal': personal }">
     <div class="template-filter-bar">
-    <nav class="template-purposes" aria-label="模板用途">
-      <el-select v-if="personal" v-model="activePurpose" class="template-purpose-select" aria-label="模板用途">
-        <el-option v-for="item in templatePurposes" :key="item.value" :label="item.label" :value="item.value" />
-      </el-select>
-      <el-segmented v-else v-model="activePurpose" :options="templatePurposes" aria-label="模板用途" />
+    <nav v-if="!personal" class="template-purposes" aria-label="模板用途">
+      <el-segmented v-model="activePurpose" :options="templatePurposes" aria-label="模板用途" />
     </nav>
     <section class="template-toolbar" aria-label="模板筛选与操作">
       <el-input v-model="keyword" :prefix-icon="Search" clearable aria-label="搜索模板" placeholder="搜索模板名称或说明" />
+      <el-select v-if="personal" v-model="activePurpose" class="template-purpose-select" aria-label="模板用途">
+        <el-option v-for="item in templatePurposes" :key="item.value" :label="item.label" :value="item.value" />
+      </el-select>
       <el-select v-if="personal && activePurpose === 'research'" v-model="activeCategory" class="template-type-select" aria-label="科研报告类型">
         <el-option v-for="item in categories" :key="item.value" :label="item.name" :value="item.value" />
       </el-select>
