@@ -400,10 +400,10 @@ onMounted(() => {
 .ps-library-table :deep(.cell) { padding-inline: 12px; }
 .ps-library-table :deep(.el-table__inner-wrapper::before) { display: none; }
 .ps-library-table time { color: var(--ps-muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ps-library-identity { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.ps-library-identity { display: flex; align-items: center; gap: 12px; width: min(100%, 620px); margin: 0 auto; min-width: 0; }
 .ps-library-category { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
 .ps-library-category :deep(.el-tag__content) { white-space: normal; }
-.ps-doc-main { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.ps-doc-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .ps-doc-main > .ps-ui-title { border: 0; padding: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.6; white-space: normal; text-align: left; color: var(--ps-ink); overflow-wrap: anywhere; cursor: pointer; }
 .ps-doc-main > .ps-ui-title:hover { color: var(--ps-blue); }
 .ps-doc-main p { margin: 6px 0; color: var(--ps-muted); font-size: 13px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

@@ -318,9 +318,9 @@ onMounted(() => { void loadSchedules() })
 .ps-digest-records-table :deep(th.el-table__cell) { padding-block: 10px; color: var(--ps-muted); font-size: 12px; font-weight: 500; }
 .ps-digest-records-table :deep(.cell) { padding-inline: 16px; }
 .ps-digest-records-table :deep(.el-table__inner-wrapper::before) { display: none; }
-.ps-digest-identity { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.ps-digest-identity { display: flex; align-items: center; gap: 12px; width: min(100%, 560px); margin: 0 auto; min-width: 0; }
 .ps-digest-file-icon { flex: 0 0 36px; width: 36px; height: 40px; border-radius: 8px; background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 20px; }
-.ps-digest-title-copy { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ps-digest-title-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ps-digest-title-link { max-width: 100%; color: var(--ps-ink); font-size: 15px; font-weight: 600; line-height: 1.6; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .ps-digest-title-link:hover { color: var(--el-color-primary); }
 .ps-digest-title-copy small { color: var(--ps-muted); font-size: 12px; line-height: 1.5; }
