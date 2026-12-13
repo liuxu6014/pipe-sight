@@ -58,11 +58,14 @@ _INSIGHT_PAPER_PROMPT = (
     '【论文 AI 解读】返回 aiInsight 对象，含六个字段。'
     'institutions、research、effect、scenario、cooperation 每个字段只用一句简短、干净的中文，'
     '直接概括原文已明确写出的要点；不要分号罗列、不要括号补注、不要堆砌细节；缺少证据的字段用 null。'
-    'partners 仅列出原文明确写出的研究机构名称，用中文分号分隔；无明确机构用 null。'
+    'partners 依据论文研究方向，列出国内在该方向有对应研究团队、可作为潜在合作对象的高校及科研院所'
+    '（如相关石油大学、中国科学院相关研究所、行业研究院所等）；只列真实存在且方向对口的机构，'
+    '用中文分号分隔，最多 5 个；无法可靠判断时用 null。'
     '字段含义：institutions（研究机构与作者，限原文已确认的归属）、research（研究问题与工作）、'
     'effect（效果与证据）、scenario（应用场景，区分已验证应用与作者设想）、'
     'partners（潜在合作高校及科研院所）、cooperation（可能的合作方向，结合研究问题与场景说明可对接的技术合作方向）。'
-    '禁止从摘要臆造全文、实验结果或商业成熟度，禁止猜测原文未写出的机构。'
+    '禁止从摘要臆造全文、实验结果或商业成熟度；partners 依据公开常识推荐方向对口的机构，'
+    '不得虚构不存在的机构或具体团队名称。'
 )
 NEWS_INSIGHT_FIELDS = ('organization', 'people', 'policy', 'technology', 'policy_focus', 'scenario')
 PAPER_INSIGHT_FIELDS = ('institutions', 'research', 'effect', 'scenario', 'partners', 'cooperation')
