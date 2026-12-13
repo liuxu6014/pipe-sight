@@ -21,6 +21,7 @@
     <section ref="listRegion" class="ps-material-list" :aria-busy="isInitialLoading" aria-label="资料列表">
       <el-skeleton v-if="isInitialLoading" :rows="4" animated />
       <el-table v-else :data="pagedDocuments" row-key="id" :max-height="listHeight" class="ps-library-table" style="width: 100%">
+        <el-table-column type="index" label="序号" width="72" header-align="center" align="center" :index="indexMethod" />
         <el-table-column label="资料名称" min-width="280" header-align="center" align="center">
           <template #default="{ row: doc }">
             <div class="ps-library-identity">
@@ -152,6 +153,7 @@ const portalStore = usePortalStore()
 const query = useListQuery({ q: '', status: 'all', classification: '', page: 1, size: 10 })
 function applySavedSearch(filters) { if (!applySavedSearchQuery(query, filters, 'knowledge')) refreshDocuments() }
 const { q: keyword, classification, page: currentPage, size: pageSize } = toRefs(query)
+function indexMethod(index) { return (currentPage.value - 1) * pageSize.value + index + 1 }
 const parseStatus = computed({
   get: () => parseStatusGroup(query.status) || 'all',
   set: value => { query.status = value }

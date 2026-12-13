@@ -5,6 +5,7 @@
     <div class="ps-digest-tabs ps-segmented-row"><el-segmented v-model="activeTab" :options="tabs" aria-label="简报与自动计划" /></div>
     <section v-if="activeTab !== '自动任务'" ref="listRegion" class="ps-panel ps-digest-list ps-list-scroll" tabindex="0" aria-label="简报列表">
       <el-table v-if="filteredReports.length" :data="pagedReports" row-key="id" :max-height="listHeight" :default-sort="tableSort" @sort-change="changeReportSort" style="width: 100%" class="ps-digest-records-table">
+        <el-table-column type="index" label="序号" width="72" header-align="center" align="center" :index="indexMethod" />
         <el-table-column header-align="center" align="center" prop="title" label="简报名称" min-width="320" sortable="custom" :sort-orders="['ascending', 'descending']"><template #default="{ row }">
           <div class="ps-digest-identity">
             <el-icon class="ps-digest-file-icon" aria-hidden="true"><Document /></el-icon>
@@ -127,6 +128,7 @@ watch(listRegion, element => {
 }, { flush: 'post' })
 const controls = bindListQuery(route, router, { q: '', dates: [], status: 'all', tab: '', sort: 'generated-desc', page: 1, size: 10 })
 const { q: keyword, status, page: currentPage, size: pageSize } = toRefs(controls)
+function indexMethod(index) { return (currentPage.value - 1) * pageSize.value + index + 1 }
 const date = computed({ get: () => controls.dates, set: value => { controls.dates = value || [] } })
 const reportSorts = ['generated-desc', 'generated-asc', 'title', 'title-desc']
 const sort = computed({ get: () => reportSorts.includes(controls.sort) ? controls.sort : 'generated-desc', set: value => { controls.sort = value } })

@@ -17,6 +17,7 @@
         <template v-else>
           <div ref="listRegion" class="ps-list-scroll ps-report-list-region" aria-label="科研报告列表">
             <el-table :data="pagedReports" row-key="key" :max-height="listHeight" style="width: 100%" class="ps-report-records-table" :default-sort="tableSort" @sort-change="changeReportSort">
+              <el-table-column type="index" label="序号" width="72" header-align="center" align="center" :index="indexMethod" />
               <el-table-column prop="title" label="报告名称" min-width="320" header-align="center" align="center" sortable="custom" :sort-orders="['ascending', 'descending']">
                 <template #default="{ row: report }">
                   <div class="ps-report-identity">
@@ -131,6 +132,7 @@ async function deleteReport(report) {
 }
 const controls = bindListQuery(route, router, { q: '', status: '', sort: 'updated-desc', page: 1, size: 10 })
 const { q: keyword, sort, page: currentPage, size: pageSize } = toRefs(controls)
+function indexMethod(index) { return (currentPage.value - 1) * pageSize.value + index + 1 }
 const normalizeStatus = value => value === 'completed' ? 'generated' : ['active', 'generated', 'failed', 'cancelled', 'unavailable'].includes(value) ? value : ''
 const status = computed({ get: () => normalizeStatus(controls.status), set: value => { controls.status = value } })
 const tableSort = computed(() => ({
