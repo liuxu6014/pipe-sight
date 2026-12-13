@@ -343,7 +343,6 @@ onMounted(() => { loadTemplates(); loadModels() })
 .template-result-count { color: var(--ps-muted, #526277); font-size: 13px; padding: 10px 16px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 8px; }
 .is-personal {
  display: flex; flex-direction: column; overflow: hidden;
- width: 100%; max-width: 1180px; margin-inline: auto;
  border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper);
 }
 .is-personal > .template-toolbar { flex-shrink: 0; padding: 16px 20px 12px; border: 0; border-radius: 0; background: transparent; }
