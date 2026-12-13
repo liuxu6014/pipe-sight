@@ -277,7 +277,7 @@ async def _ensure_source(db, message: KafkaContentMessage, now) -> Any:
         next_run_at=None,
         config=config,
         model_id=None,
-        is_enabled=False,
+        is_enabled=True,
         created_at=now,
         updated_at=now,
     )
@@ -305,6 +305,10 @@ async def _process_batch(messages: list, args) -> list[tuple[Any, str]]:
                 outcome_by_msg[id(msg)] = 'skipped'
                 continue
             source = await _ensure_source(db, message, now)
+            if not source.is_enabled:
+                # 来源在「是否启用」中被停用：数据不入系统，提交 offset 跳过。
+                outcome_by_msg[id(msg)] = 'skipped'
+                continue
             record = _to_record(message)
             kind = 'paper' if source.type == 'paper' else 'news'
             group = groups.setdefault(kind, {'sources': [], 'records': [], 'msgs': []})
