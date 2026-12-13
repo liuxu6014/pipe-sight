@@ -343,6 +343,7 @@ onMounted(() => { loadTemplates(); loadModels() })
 .template-result-count { color: var(--ps-muted, #526277); font-size: 13px; padding: 10px 16px; background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 8px; }
 .is-personal {
  display: flex; flex-direction: column; overflow: hidden;
+ width: 100%; max-width: 1180px; margin-inline: auto;
  border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper);
 }
 .is-personal > .template-toolbar { flex-shrink: 0; padding: 16px 20px 12px; border: 0; border-radius: 0; background: transparent; }
@@ -367,13 +368,10 @@ onMounted(() => { loadTemplates(); loadModels() })
 .is-personal .template-card h3 { flex: 0 1 auto; padding-block: 3px; }
 .is-personal .template-card-head > .el-tag { flex-shrink: 0; margin-top: 4px; }
 .is-personal .template-description { margin: 8px 0 12px 42px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.is-personal .template-metadata { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0 0 0 42px; font-size: 13px; line-height: 1.6; }
+.is-personal .template-metadata { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0 0 0 42px; font-size: 13px; line-height: 1.6; }
 .is-personal .template-metadata > div { display: flex; gap: 8px; min-width: 0; }
-.is-personal .template-metadata dt { flex-shrink: 0; }
-.is-personal .template-card-actions { justify-content: flex-end; padding: 0; border: 0; }
-@container workspace (min-width: 761px) {
- .is-personal .template-card-actions { display: grid; grid-template-columns: repeat(2, auto); }
-}
+.is-personal .template-metadata dt { flex-shrink: 0; color: var(--el-text-color-secondary); }
+.is-personal .template-card-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; padding: 0; border: 0; }
 .is-personal > .template-result-count { flex-shrink: 0; border: 0; border-top: 1px solid var(--ps-line); border-radius: 0; padding: 12px 20px; }
 .is-personal .template-load-error { margin: 16px 20px; }
 @container workspace (max-width: 760px) {
