@@ -71,7 +71,7 @@
         <section class="ps-document-preview" :aria-label="isPdf ? '原始文件预览' : '资料正文阅读区'">
           <div class="ps-preview-toolbar">
             <div class="ps-reader-context">
-              <strong>{{ isPdf ? '原始文件' : '资料正文' }}</strong>
+              <strong>{{ isPdf ? '原始文件' : '资料预览' }}</strong>
               <span v-if="isPdf">{{ document.format || document.name?.split('.').pop()?.toUpperCase() || '' }}</span>
               <span v-else>{{ parsedCharacterCount.toLocaleString('zh-CN') }} 字</span>
               <el-select v-if="!isPdf && chapters.length > 1" v-model="activeChapter" aria-label="选择文档章节">
@@ -87,6 +87,15 @@
               <el-button :aria-expanded="showInfo" aria-controls="material-info" @click="showInfo = !showInfo">{{ showInfo ? '收起信息' : '资料信息' }}</el-button>
             </div>
           </div>
+          <div v-if="!isPdf" class="ps-original-file-card" aria-label="原始文件">
+            <span class="ps-original-file-icon">{{ originalFormatLabel }}</span>
+            <div class="ps-original-file-copy">
+              <strong :title="document.name">{{ document.name }}</strong>
+              <small>原始文件 · {{ originalFormatLabel }}{{ document.allowDownload === false ? ' · 当前不可下载' : '' }}</small>
+            </div>
+            <el-button v-if="document.allowDownload !== false" :icon="Download" @click="downloadDocument">下载原文件</el-button>
+          </div>
+          <div v-if="!isPdf" class="ps-preview-reader-head"><strong>资料正文</strong><span>解析文本，供检索与报告引用</span></div>
           <iframe v-if="isPdf && previewUrl" :src="previewUrl" class="ps-document-original" :title="document.name" />
           <div v-else-if="isPdf" class="ps-preview-empty">
             <Document /><strong>{{ previewLoading ? '正在加载原始文件…' : (previewError || '原始文件无法预览') }}</strong>
@@ -205,6 +214,7 @@ function scheduleDetailRefresh() {
   }
 }
 watch([() => document.value?.status, () => document.value?.classificationStatus, editVisible], scheduleDetailRefresh)
+const originalFormatLabel = computed(() => (document.value?.format || document.value?.name?.split('.').pop() || '文件').toUpperCase())
 const parsedCharacterCount = computed(() => parsedText.value.length)
 const chapters = computed(() => {
   const sections = document.value?.sections
@@ -380,6 +390,14 @@ watch([() => route.query.mode, () => liveDocument.value?.id], () => {
 .ps-document-detail-layout { height: max(360px, calc(100dvh - 220px)); min-height: 0; overflow: hidden; grid-template-columns: minmax(0, 1fr); background: #fff; }
 .ps-document-detail-layout.is-info-open { grid-template-columns: minmax(0, 1fr) 280px; }
 .ps-document-preview { min-width: 0; min-height: 0; overflow: auto; background: #fff; border-radius: 12px; }
+.ps-original-file-card { display: flex; align-items: center; gap: 14px; margin: 16px 32px 0; padding: 14px 16px; border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper, #fff); }
+.ps-original-file-icon { flex: 0 0 44px; height: 48px; display: grid; place-items: center; border-radius: 8px; background: var(--ps-blue-soft, #e8f1fa); color: var(--ps-blue, #1f64a6); font-size: 12px; font-weight: 700; letter-spacing: .02em; }
+.ps-original-file-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ps-original-file-copy strong { font-size: 15px; font-weight: 600; line-height: 1.5; color: var(--ps-ink, #1f2937); overflow-wrap: anywhere; }
+.ps-original-file-copy small { color: var(--ps-muted, #526277); font-size: 12px; }
+.ps-preview-reader-head { display: flex; align-items: baseline; gap: 10px; margin: 20px 32px 4px; }
+.ps-preview-reader-head strong { font-size: 15px; font-weight: 600; color: var(--ps-ink, #1f2937); }
+.ps-preview-reader-head span { color: var(--ps-muted, #526277); font-size: 12px; }
 .ps-preview-toolbar { position: sticky; top: 0; min-height: 52px; padding: 8px 16px; gap: 12px; flex-wrap: wrap; border-radius: 12px 12px 0 0; }
 .ps-reader-context, .ps-reader-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .ps-reader-context { min-width: 0; }
