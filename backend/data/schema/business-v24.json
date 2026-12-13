@@ -1,6 +1,6 @@
 {
   "version": "20261122-business-v24",
-  "revision": "20261211_search_trigram_indexes",
+  "revision": "20261213_news_content_trigram_indexes",
   "model_ddl": {
     "ai_models": {
       "columns": [
@@ -5318,8 +5318,26 @@
       ],
       "indexes": [
         {
+          "name": "idx_news_articles_author_trgm",
+          "definition": "CREATE INDEX idx_news_articles_author_trgm ON public.news_articles USING gin (author gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
           "name": "idx_news_articles_category_id",
           "definition": "CREATE INDEX idx_news_articles_category_id ON public.news_articles USING btree (category_id, published_at DESC, id)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_news_articles_content_trgm",
+          "definition": "CREATE INDEX idx_news_articles_content_trgm ON public.news_articles USING gin (content gin_trgm_ops)",
+          "unique": false,
+          "valid": true
+        },
+        {
+          "name": "idx_news_articles_content_zh_trgm",
+          "definition": "CREATE INDEX idx_news_articles_content_zh_trgm ON public.news_articles USING gin (content_zh gin_trgm_ops)",
           "unique": false,
           "valid": true
         },
