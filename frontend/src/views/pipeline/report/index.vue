@@ -6,8 +6,9 @@
         <el-select v-model="statusFilter" clearable aria-label="成果业务状态" placeholder="全部业务状态"><el-option v-for="value in statusOptions" :key="value" :value="value" :label="getReportStatusMeta(value).label" /></el-select>
         <el-button v-if="keyword || statusFilter" @click="keyword = ''; statusFilter = ''">清除筛选</el-button>
         <span class="report-management-scope" aria-live="polite">共 {{ total }} 份</span>
-        <div v-if="reportKind !== 'digest'" class="heading-actions">
-          <el-button type="primary" :icon="Refresh" :loading="loading" @click="loadReports">刷新列表</el-button>
+        <div class="heading-actions">
+          <el-button v-if="selectedIds.length" plain type="danger" :icon="Delete" :loading="batchDeleting" :disabled="batchDeleting" @click="handleBatchDelete">批量删除（{{ selectedIds.length }}）</el-button>
+          <el-button v-if="reportKind !== 'digest'" type="primary" :icon="Refresh" :loading="loading" @click="loadReports">刷新列表</el-button>
         </div>
       </div>
     </el-card>
@@ -17,6 +18,7 @@
     <el-card v-else shadow="never" class="panel-card report-list-card ws-list-panel">
       <div ref="listRegion" v-loading="loading" :aria-busy="loading" class="ws-list-scroll report-list-grid" tabindex="0" aria-label="成果列表滚动区">
         <div class="report-list-header">
+          <span class="report-select-cell"><el-checkbox :model-value="allSelected" :indeterminate="someSelected" :disabled="!pagedRows.length || batchDeleting" aria-label="全选本页成果" @change="toggleSelectAll" /></span>
           <span>序号</span>
           <span>名称</span>
           <span>类型</span>
@@ -27,6 +29,7 @@
         </div>
         <ol v-if="pagedRows.length" :start="pageOffset + 1" class="report-list" role="list" :aria-label="reportKind === 'digest' ? '简报列表' : '报告列表'">
           <li v-for="(row, index) in pagedRows" :key="row.id" class="report-list-item">
+            <span class="report-select-cell"><el-checkbox :model-value="selectedIds.includes(String(row.id))" :disabled="batchDeleting" :aria-label="`选择 ${row.title}`" @change="toggleSelectRow(row)" /></span>
             <span class="report-list-index">{{ pageOffset + index + 1 }}</span>
             <h2 class="report-list-title">{{ row.title }}</h2>
             <span class="report-list-type">{{ reportTypeLabel(row.reportType || row.type) }}</span>
@@ -36,7 +39,7 @@
             <div class="report-list-actions">
               <el-button plain type="primary" :icon="View" @click="openReport(row)">查看详情</el-button>
               <el-button v-hasPermi="['pipeline:report:export']" plain type="primary" :icon="Download" :disabled="!canExportReport(row) || Boolean(downloadingReportId)" :loading="downloadingReportId === row.id" @click="handleExportReport(row)">导出</el-button>
-              <el-button plain type="danger" :icon="Delete" :loading="deletingReportId === row.id" :disabled="Boolean(deletingReportId)" @click="handleDeleteReport(row)">删除</el-button>
+              <el-button plain type="danger" :icon="Delete" :loading="deletingReportId === row.id" :disabled="Boolean(deletingReportId) || batchDeleting" @click="handleDeleteReport(row)">删除</el-button>
             </div>
           </li>
         </ol>
@@ -77,10 +80,22 @@ const statusFilter = ref('')
 const statusOptions = computed(() => ['completed', 'failed', 'queued', 'running', 'draft'])
 const downloadingReportId = ref('')
 const deletingReportId = ref('')
+const selectedIds = ref([])
+const batchDeleting = ref(false)
+const allSelected = computed(() => pagedRows.value.length > 0 && pagedRows.value.every(row => selectedIds.value.includes(String(row.id))))
+const someSelected = computed(() => selectedIds.value.length > 0 && !allSelected.value)
+function toggleSelectRow(row) {
+  const id = String(row.id)
+  selectedIds.value = selectedIds.value.includes(id) ? selectedIds.value.filter(x => x !== id) : [...selectedIds.value, id]
+}
+function toggleSelectAll(checked) {
+  selectedIds.value = checked ? pagedRows.value.map(row => String(row.id)) : []
+}
 const listRegion = ref(null)
 const page = ref(1)
 const pageSize = ref(10)
 const pageOffset = computed(() => (page.value - 1) * pageSize.value)
+watch([page, pageSize], () => { selectedIds.value = [] })
 const params = computed(() => ({ pageNum: page.value, pageSize: pageSize.value, keyword: keyword.value, status: statusFilter.value, kind: reportKind.value }))
 const { rows: pagedRows, total, error: reportError, loading, refresh: loadReports } = usePagedResults(listPipelineAdminReports, params, computed(() => useUserStore().id), page)
 
@@ -136,6 +151,32 @@ async function handleExportReport(row) {
   }
 }
 
+async function handleBatchDelete() {
+  if (!selectedIds.value.length || batchDeleting.value) return
+  const count = selectedIds.value.length
+  try {
+    await ElMessageBox.confirm(`确认删除选中的 ${count} 份成果？删除后无法恢复，生成任务与导出记录会一并删除。`, '批量删除成果', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
+    })
+  } catch { return }
+  batchDeleting.value = true
+  let ok = 0
+  let firstError = ''
+  for (const id of [...selectedIds.value]) {
+    try {
+      await deletePipelineResearchReport(id)
+      ok += 1
+    } catch (error) {
+      firstError = firstError || error?.msg || error?.message || ''
+    }
+  }
+  batchDeleting.value = false
+  selectedIds.value = []
+  await loadReports()
+  if (ok === count) ElMessage.success(`已删除 ${ok} 份成果`)
+  else ElMessage.warning(`已删除 ${ok} 份，${count - ok} 份删除失败${firstError ? `（${firstError}）` : ''}`)
+}
+
 async function handleDeleteReport(row) {
   if (!row?.id || deletingReportId.value) return
   try {
@@ -171,7 +212,7 @@ function openReport(row) {
 .report-list-grid {
   --report-list-inset: 20px;
   display: grid;
-  grid-template-columns: calc(32px + var(--report-list-inset)) minmax(0, 1fr) max-content max-content minmax(0, max-content) minmax(0, max-content) max-content;
+  grid-template-columns: 28px calc(32px + var(--report-list-inset)) minmax(0, 1fr) max-content max-content minmax(0, max-content) minmax(0, max-content) max-content;
   column-gap: 28px;
   align-content: start;
 }
@@ -184,6 +225,7 @@ function openReport(row) {
   grid-template-columns: subgrid;
 }
 .report-list { margin: 0; padding: 0; list-style: none; }
+.report-select-cell { display: flex; align-items: center; justify-content: center; }
 .report-list-header,
 .report-list-item {
   align-items: center;
