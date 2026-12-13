@@ -12,6 +12,7 @@ from app.research.repositories.research_repository import ResearchDao
 from app.research.services.concurrency import GENERATION_INTERRUPTED_MESSAGE
 from app.research.services.digest_document import DigestScreeningError, digest_material_key, digest_result_materials
 from app.research.services.model_generation import ModelOutputLimitError, ResearchModelGenerationService
+from app.research.services.citation_reconcile import reconcile_citations
 from app.research.services.report_content import (
     ManuscriptValidationError,
     check_citation_integrity,
@@ -101,6 +102,10 @@ class ResearchExecutionService:
             else:
                 article = normalize_task_report(content, materials, snapshot)
             cited_materials = article.get('materials', materials)
+            # 引用清单收敛到正文实际引用：重新编号正文/参考资料，并同步裁剪选材。
+            article['content'], article['sections'], cited_materials = reconcile_citations(
+                article['content'], article['sections'], cited_materials
+            )
             validate_generated_article(article['content'], cited_materials)
             request = snapshot.get('request') or {}
             citation_requested = request.get('citation_check', request.get('citationCheck', True))
