@@ -187,7 +187,6 @@ const lastPrompt = computed(() => {
   if (request.direction) lines.push(`方向：${request.direction}`)
   if (request.scenario) lines.push(`场景：${request.scenario}`)
   if (request.project_description) lines.push(String(request.project_description).trim())
-  if (request.requirements) lines.push(String(request.requirements).trim())
   return lines.filter(value => value && String(value).trim()).join('；')
 })
 const loading = ref(false)
