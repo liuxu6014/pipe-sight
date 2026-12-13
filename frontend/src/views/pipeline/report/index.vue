@@ -36,6 +36,7 @@
             <div class="report-list-actions">
               <el-button plain type="primary" :icon="View" @click="openReport(row)">查看详情</el-button>
               <el-button v-hasPermi="['pipeline:report:export']" plain type="primary" :icon="Download" :disabled="!canExportReport(row) || Boolean(downloadingReportId)" :loading="downloadingReportId === row.id" @click="handleExportReport(row)">导出</el-button>
+              <el-button plain type="danger" :icon="Delete" :loading="deletingReportId === row.id" :disabled="Boolean(deletingReportId)" @click="handleDeleteReport(row)">删除</el-button>
             </div>
           </li>
         </ol>
@@ -59,9 +60,9 @@ import { computed, ref, watch } from 'vue'
 import { usePagedResults } from '@/utils/portal/usePagedResults'
 import useUserStore from '@/store/modules/user'
 import { useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Download, Refresh, View } from '@element-plus/icons-vue'
-import { exportPipelineReport, listPipelineAdminReports } from '@/api/pipeline/intelligence'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Download, Refresh, View } from '@element-plus/icons-vue'
+import { deletePipelineResearchReport, exportPipelineReport, listPipelineAdminReports } from '@/api/pipeline/intelligence'
 import { canExportReport, getReportStatusMeta } from '@/utils/pipeline/reportPresentation'
 import ReportDetailDialog from './components/ReportDetailDialog.vue'
 
@@ -75,6 +76,7 @@ const keyword = ref('')
 const statusFilter = ref('')
 const statusOptions = computed(() => ['completed', 'failed', 'queued', 'running', 'draft'])
 const downloadingReportId = ref('')
+const deletingReportId = ref('')
 const listRegion = ref(null)
 const page = ref(1)
 const pageSize = ref(10)
@@ -131,6 +133,25 @@ async function handleExportReport(row) {
     ElMessage.warning('报告导出失败，请稍后重试')
   } finally {
     downloadingReportId.value = ''
+  }
+}
+
+async function handleDeleteReport(row) {
+  if (!row?.id || deletingReportId.value) return
+  try {
+    await ElMessageBox.confirm(`确认删除「${row.title}」？删除后无法恢复，生成任务与导出记录会一并删除。`, '删除成果', {
+      type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消'
+    })
+  } catch { return }
+  deletingReportId.value = row.id
+  try {
+    await deletePipelineResearchReport(row.id)
+    ElMessage.success('已删除')
+    await loadReports()
+  } catch (error) {
+    ElMessage.error(error?.msg || error?.message || '删除失败，请稍后重试')
+  } finally {
+    deletingReportId.value = ''
   }
 }
 
