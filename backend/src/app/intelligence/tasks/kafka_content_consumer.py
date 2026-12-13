@@ -67,22 +67,9 @@ PROCESS_BATCH_SIZE = 3
 CONCURRENT_CHUNKS = 8
 # 每次 getmany 拉取的上限（每分区）：控制单批规模，使 offset 提交保持较频繁。
 PROCESS_POLL_BATCH = 30
-# 确定性拒绝：模型已返回但输出不合规（摘要/实体/JSON 等校验失败），重试无意义，
-# 应跳过该条并提交 offset，避免 consumer.seek() 回退导致分区卡死在同一篇上。
-# 与之相对，processing_model_call_failed / processing_model_unavailable 属瞬时错误，仍回退重试。
-PERMANENT_REJECT_CODES = frozenset(
-    {
-        'processing_input_invalid',
-        'processing_input_missing',
-        'processing_input_limit',
-        'processing_response_invalid',
-        'processing_json_invalid',
-        'processing_filter_invalid',
-        'processing_category_invalid',
-        'processing_entities_invalid',
-        'processing_summary_invalid',
-    }
-)
+# 处理失败（摘要/实体校验不合格、模型调用失败等）的最大重试次数：模型输出有随机性，
+# 重试往往能拿到合格结果；超过该次数仍不合格则丢弃该条（提交 offset），避免卡死分区。
+MAX_PROCESS_RETRIES = 3
 
 
 def _guard_target() -> None:
@@ -313,10 +300,8 @@ async def _process_batch(messages: list, args) -> list[tuple[Any, str]]:
 
                 for source, record, msg, (category_id, failed) in zip(group['sources'], records, group['msgs'], classifications):
                     if failed:
-                        # 确定性拒绝（输出不合规）→ 跳过并提交 offset；仅瞬时错误才回退重试，
-                        # 否则 consumer.seek() 会让分区永远卡死在同一条被拒内容上。
-                        code = record.get('_processing_error_code')
-                        outcome_by_msg[id(msg)] = 'skipped' if code in PERMANENT_REJECT_CODES else 'error'
+                        # 处理失败（摘要/实体不合格、模型调用失败等）→ 交给消费端有界重试，重试耗尽才丢弃。
+                        outcome_by_msg[id(msg)] = 'error'
                         continue
                     if record.get('_processing_excluded'):
                         outcome_by_msg[id(msg)] = 'skipped'
@@ -381,6 +366,8 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
     stats = {'received': 0, 'inserted': 0, 'skipped': 0, 'errors': 0}
     last_log = monotonic()
     sem = asyncio.Semaphore(CONCURRENT_CHUNKS)
+    # 每个 (partition, offset) 的处理失败重试计数：有界重试，耗尽后丢弃并提交 offset。
+    retry_count: dict[tuple[int, int], int] = {}
     try:
         while not stop_event.is_set():
             try:
@@ -420,18 +407,27 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
                         stats['errors'] += 1
                     by_partition.setdefault(msg.partition, {})[msg.offset] = outcome
 
-            # 每个分区按 offset 顺序求「连续可提交前缀」，遇到 error 停止并 seek 回退重试。
+            # 每个分区按 offset 顺序求「连续可提交前缀」；error 处做有界重试：
+            # 未耗尽则 seek 回退重试，已耗尽则视为丢弃（提交 offset 越过它），避免单条卡死分区。
             commit_targets: dict[TopicPartition, int] = {}
             for partition, offmap in by_partition.items():
                 tp = TopicPartition(KafkaConfig.kafka_topic, partition)
                 last_ok: int | None = None
                 first_err: int | None = None
                 for off in sorted(offmap):
+                    key = (partition, off)
                     if offmap[off] in ('inserted', 'skipped'):
                         last_ok = off + 1
-                    else:
-                        first_err = off
-                        break
+                        retry_count.pop(key, None)
+                        continue
+                    # error
+                    if retry_count.get(key, 0) >= MAX_PROCESS_RETRIES:
+                        retry_count.pop(key, None)
+                        last_ok = off + 1
+                        continue
+                    retry_count[key] = retry_count.get(key, 0) + 1
+                    first_err = off
+                    break
                 if last_ok is not None:
                     commit_targets[tp] = last_ok
                 if first_err is not None and not args.dry_run:

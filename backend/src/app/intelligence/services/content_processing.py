@@ -241,12 +241,14 @@ class ContentProcessingService:
                         identity = parse_business_id(fallback['id'])
                 stage = 'processing_entities_invalid'
                 entities = validated_entities(item_result.get('entities'), title=title, content=content)
-                # 实体/摘要校验失败不再整篇拒收：模型偶发返回 null、超短或不合规时，
-                # 只把对应字段降级为空值，保留标题、正文、分类与洞察，避免约 16% 内容被丢弃。
-                record['entities'] = entities if entities is not None else []
+                if entities is None:
+                    raise ValueError('缺少有效核心实体数组')
+                record['entities'] = entities
                 stage = 'processing_summary_invalid'
                 summary = validated_summary(item_result.get('summary'), content)
-                record['summary'] = summary if summary is not None else ''
+                if summary is None:
+                    raise ValueError('缺少有效中文摘要')
+                record['summary'] = summary
                 insight = validated_insight(
                     item_result.get('aiInsight'), fields=(PAPER_INSIGHT_FIELDS if kind == 'paper' else NEWS_INSIGHT_FIELDS)
                 )
