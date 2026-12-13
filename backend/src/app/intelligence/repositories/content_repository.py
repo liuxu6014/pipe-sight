@@ -132,7 +132,16 @@ class ContentDao:
             date = model.updated_at
         keyword = (filters.get('keyword') or '').strip()
         if keyword:
-            statement = statement.where(or_(*(value.ilike(_contains(keyword), escape='\\') for value in values)))
+            search_values = values
+            # 短关键词(≤2字，中文常见)只匹配标题/作者等短列：短词在长正文列中频率高、
+            # trigram 选择性差，全列检索会退化为全表扫描（数秒）。≥3 字时 trigram 已足够选择性，走全文。
+            if len(keyword) < 3 and is_public:
+                search_values = (
+                    (model.title, model.author)
+                    if is_article
+                    else (model.title, model.title_zh, model.authors)
+                )
+            statement = statement.where(or_(*(value.ilike(_contains(keyword), escape='\\') for value in search_values)))
         category_id = filters.get('category_id')
         if category_id is not None and is_public:
             identity = _category_identity(category_id)
