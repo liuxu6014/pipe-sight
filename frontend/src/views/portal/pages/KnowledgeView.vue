@@ -21,7 +21,7 @@
     <section ref="listRegion" class="ps-material-list" :aria-busy="isInitialLoading" aria-label="资料列表">
       <el-skeleton v-if="isInitialLoading" :rows="4" animated />
       <el-table v-else :data="pagedDocuments" row-key="id" :max-height="listHeight" class="ps-library-table" style="width: 100%">
-        <el-table-column label="资料名称" min-width="280" header-align="center">
+        <el-table-column label="资料名称" min-width="280" header-align="center" align="center">
           <template #default="{ row: doc }">
             <div class="ps-library-identity">
               <span class="ps-doc-type" :class="`is-${String(doc.format || '').toLowerCase()}`">{{ doc.format }}</span>
@@ -42,7 +42,7 @@
         <el-table-column label="更新时间" width="160" header-align="center" align="center">
           <template #default="{ row: doc }"><time>{{ doc.updatedAt || doc.publishedDate || doc.time || '—' }}</time></template>
         </el-table-column>
-        <el-table-column label="操作" width="250" fixed="right" header-align="center" align="right">
+        <el-table-column label="操作" min-width="250" fixed="right" header-align="center" align="center">
           <template #default="{ row: doc }"><div class="ps-row-actions">
           <el-button plain type="primary" @click="openDocument(doc)">查看</el-button>
           <el-button v-if="doc.canManage !== false" plain :loading="isReparsing(doc.id)" :disabled="Boolean(deletingId)" :aria-label="`${canRetryMaterialClassification(doc) ? '重试分类' : doc.status === '解析失败' ? '重试解析' : '重新解析'}：${doc.name}`" @click="reparse(doc)">{{ canRetryMaterialClassification(doc) ? '重试分类' : doc.status === '解析失败' ? '重试解析' : '重新解析' }}</el-button>
@@ -398,17 +398,17 @@ onMounted(() => {
 .ps-library-table :deep(.cell) { padding-inline: 12px; }
 .ps-library-table :deep(.el-table__inner-wrapper::before) { display: none; }
 .ps-library-table time { color: var(--ps-muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.ps-library-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ps-library-identity { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
 .ps-library-category { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
 .ps-library-category :deep(.el-tag__content) { white-space: normal; }
-.ps-doc-main { flex: 1; min-width: 0; }
+.ps-doc-main { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
 .ps-doc-main > .ps-ui-title { border: 0; padding: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.6; white-space: normal; text-align: left; color: var(--ps-ink); overflow-wrap: anywhere; cursor: pointer; }
 .ps-doc-main > .ps-ui-title:hover { color: var(--ps-blue); }
 .ps-doc-main p { margin: 6px 0; color: var(--ps-muted); font-size: 13px; line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ps-doc-main small, .ps-upload-private-note { font-size: 12px; line-height: 1.6; color: var(--ps-muted); }
 .ps-doc-main small { display: block; }
 .ps-doc-type { flex: 0 0 42px; width: 42px; height: 46px; display: grid; place-items: center; font-size: 11px; border-radius: 6px; background: #edf4f8; color: var(--ps-blue); }
-.ps-row-actions { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 8px; align-items: center; }
+.ps-row-actions { display: flex; flex-wrap: nowrap; justify-content: center; gap: 8px; align-items: center; }
 .ps-row-actions > .el-button { margin: 0; }
 .ps-row-actions button { cursor: pointer; }
 .ps-knowledge-page.ps-basket-page { gap: 12px; }

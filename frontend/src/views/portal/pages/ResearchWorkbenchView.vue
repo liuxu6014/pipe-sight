@@ -17,7 +17,7 @@
         <template v-else>
           <div ref="listRegion" class="ps-list-scroll ps-report-list-region" aria-label="科研报告列表">
             <el-table :data="pagedReports" row-key="key" :max-height="listHeight" style="width: 100%" class="ps-report-records-table" :default-sort="tableSort" @sort-change="changeReportSort">
-              <el-table-column prop="title" label="报告名称" min-width="320" sortable="custom" :sort-orders="['ascending', 'descending']">
+              <el-table-column prop="title" label="报告名称" min-width="320" header-align="center" align="center" sortable="custom" :sort-orders="['ascending', 'descending']">
                 <template #default="{ row: report }">
                   <div class="ps-report-identity">
                     <el-icon class="ps-report-file-icon" aria-hidden="true"><Document /></el-icon>
@@ -30,13 +30,13 @@
                   </div>
                 </template>
               </el-table-column>
-              <el-table-column label="状态" width="104">
+              <el-table-column label="状态" min-width="104" header-align="center" align="center">
                 <template #default="{ row: report }"><el-tag :type="({ success: 'success', danger: 'danger', running: 'primary' })[statusClass(report.status)] || 'info'">{{ report.statusLabel }}</el-tag></template>
               </el-table-column>
-              <el-table-column prop="updatedAt" label="更新时间" width="180" show-overflow-tooltip sortable="custom" :sort-orders="['descending', 'ascending']">
+              <el-table-column prop="updatedAt" label="更新时间" min-width="180" header-align="center" align="center" show-overflow-tooltip sortable="custom" :sort-orders="['descending', 'ascending']">
                 <template #default="{ row }"><time>{{ row.updatedAt || '时间未提供' }}</time></template>
               </el-table-column>
-              <el-table-column label="操作" width="232" align="right">
+              <el-table-column label="操作" min-width="232" header-align="center" align="center">
                 <template #default="{ row: report }"><div class="ps-report-row-actions"><el-button v-for="action in reportRowActions(report)" :key="action.label" plain :type="action.primary ? 'primary' : 'default'" :disabled="deletingId === String(report.id)" @click="router.push(action.path)">{{ action.label }}</el-button><el-button v-if="canDeleteResearchReport(report)" type="danger" plain :loading="deletingId === String(report.id)" :disabled="Boolean(deletingId)" @click="deleteReport(report)">删除</el-button><span v-if="!reportRowActions(report).length" class="ps-muted">暂无可用操作</span></div></template>
               </el-table-column>
               <template #empty><span role="status">{{ loadError ? '列表加载失败，请重试' : keyword || status ? '暂无匹配报告' : '暂无报告' }}</span></template>
@@ -163,14 +163,14 @@ onBeforeUnmount(() => { listResizeObserver?.disconnect(); disposed = true; clear
 .ps-research-workspace .ps-report-main.ps-panel { padding: 0; border: 0; border-radius: 0; background: transparent; gap: 12px; }
 .ps-report-list-region { overflow: hidden; }
 .ps-research-workspace .ps-report-main > .ps-pagination { margin: 0; padding: 12px 16px; border: 1px solid var(--ps-line); border-radius: 10px; background: #fff; }
-.ps-report-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.ps-report-file-icon { flex: 0 0 36px; width: 36px; height: 40px; margin-top: 2px; border-radius: 8px; background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 20px; }
-.ps-report-row-title { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.ps-report-identity { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; }
+.ps-report-file-icon { flex: 0 0 36px; width: 36px; height: 40px; border-radius: 8px; background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 20px; }
+.ps-report-row-title { flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ps-report-title-link { max-width: 100%; color: var(--ps-ink); font-size: 15px; font-weight: 600; line-height: 1.6; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .ps-report-title-link:hover { color: var(--el-color-primary); }
 .ps-report-row-title > .el-progress { width: 100%; max-width: 240px; }
 .ps-report-row-title small { color: var(--ps-muted); font-size: 12px; line-height: 1.5; }
-.ps-report-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.ps-report-row-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
 .ps-report-row-actions :deep(.el-button) { margin: 0; }
 .ps-report-records-table { border: 1px solid var(--ps-line); border-radius: 10px; }
 .ps-report-records-table :deep(.el-table__cell) { padding-block: 14px; }
