@@ -34,7 +34,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="类别" width="100" header-align="center" align="center">
+        <el-table-column label="类别" min-width="150" header-align="center" align="center">
           <template #default="{ row: doc }"><el-tag class="ps-library-category" effect="plain" :type="contentCategory(doc) ? 'primary' : 'info'" :title="doc.classificationError || ''">{{ contentCategory(doc) || materialClassificationLabel(doc) }}</el-tag></template>
         </el-table-column>
         <el-table-column label="解析状态" width="110" header-align="center" align="center">
@@ -401,8 +401,8 @@ onMounted(() => {
 .ps-library-table :deep(.el-table__inner-wrapper::before) { display: none; }
 .ps-library-table time { color: var(--ps-muted); font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ps-library-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
-.ps-library-category { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
-.ps-library-category :deep(.el-tag__content) { white-space: normal; }
+.ps-library-category { max-width: 100%; white-space: nowrap; }
+.ps-library-category :deep(.el-tag__content) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ps-doc-main { flex: 1; min-width: 0; }
 .ps-doc-main > .ps-ui-title { border: 0; padding: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.6; white-space: normal; text-align: left; color: var(--ps-ink); overflow-wrap: anywhere; cursor: pointer; }
 .ps-doc-main > .ps-ui-title:hover { color: var(--ps-blue); }
