@@ -30,8 +30,10 @@ import json
 import re
 import signal
 from datetime import datetime, timezone
+from pathlib import Path
 from time import monotonic
 from typing import Any
+from urllib.parse import urlsplit
 
 from aiokafka import AIOKafkaConsumer, TopicPartition
 from aiokafka.structs import OffsetAndMetadata
@@ -56,6 +58,34 @@ from config.get_db import close_async_engine, init_create_table
 
 ADAPTER_KEY = 'kafka_content_import'
 CONTENT_TYPE_TO_SOURCE_TYPE = {'news': 'website', 'wechat': 'wechat', 'paper': 'paper'}
+# 域名 → 中文来源名（与 news-pipelines 爬虫清单一致，见 backend/data/sources/site_names.json）。
+_SITE_NAMES_PATH = Path(__file__).resolve().parents[4] / 'data/sources/site_names.json'
+
+
+def _load_site_names() -> dict[str, str]:
+    try:
+        payload = json.loads(_SITE_NAMES_PATH.read_text(encoding='utf-8'))
+        return {str(k).lower(): v for k, v in (payload.get('names') or {}).items()}
+    except (OSError, ValueError):
+        return {}
+
+
+_SITE_NAMES = _load_site_names()
+
+
+def _canonical_source_name(message: KafkaContentMessage) -> str | None:
+    """按爬虫清单把来源地址映射为中文名；未收录返回 None（沿用原值）。"""
+    for candidate in (message.source_url, message.source_name):
+        value = (candidate or '').strip()
+        if not value:
+            continue
+        host = urlsplit(value).netloc.lower() if '://' in value else value.lower()
+        if not host:
+            continue
+        name = _SITE_NAMES.get(host) or _SITE_NAMES.get(host[4:] if host.startswith('www.') else host)
+        if name:
+            return name
+    return None
 TARGET_HOST = '172.16.4.183'
 TARGET_DATABASE = 'pipesight'
 STATS_LOG_INTERVAL_SECONDS = 30
@@ -218,12 +248,13 @@ async def _ensure_source(db, message: KafkaContentMessage, now) -> Any:
             .first()
         )
     else:
+        source_name = _canonical_source_name(message) or message.source_name
         row = (
             (
                 await db.execute(
                     select(PipelineSource).where(
                         PipelineSource.adapter == ADAPTER_KEY,
-                        PipelineSource.name == message.source_name,
+                        PipelineSource.name == source_name,
                         PipelineSource.type == source_type,
                     )
                 )
@@ -237,7 +268,7 @@ async def _ensure_source(db, message: KafkaContentMessage, now) -> Any:
     if message.source_bizid:
         config = {'bizid': message.source_bizid, 'account': message.source_name}
     source = PipelineSource(
-        name=(message.source_name or '未知来源')[:255],
+        name=(_canonical_source_name(message) or message.source_name or '未知来源')[:255],
         type=source_type,
         url=message.source_url,
         adapter=ADAPTER_KEY,
