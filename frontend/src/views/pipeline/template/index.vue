@@ -6,6 +6,9 @@
     </nav>
     <section class="template-toolbar" aria-label="模板筛选与操作">
       <el-input v-model="keyword" :prefix-icon="Search" clearable aria-label="搜索模板" placeholder="搜索模板名称或说明" />
+      <el-select v-if="personal && activePurpose === 'research'" v-model="activeCategory" class="template-type-select" aria-label="科研报告类型">
+        <el-option v-for="item in categories" :key="item.value" :label="item.name" :value="item.value" />
+      </el-select>
       <el-select v-model="status" aria-label="模板状态">
         <el-option label="全部状态" value="all" />
         <el-option label="已启用" value="enabled" />
@@ -14,11 +17,8 @@
       </el-select>
       <el-button v-if="canSaveTemplate" type="primary" :icon="Plus" :disabled="activePurpose === 'digest' && (loading || !!templateError)" @click="createTemplate">新建模板</el-button>
     </section>
-    <nav v-if="activePurpose === 'research'" class="template-categories" aria-label="科研报告类型">
-      <el-select v-if="personal" v-model="activeCategory" class="template-type-select" aria-label="科研报告类型">
-        <el-option v-for="item in categories" :key="item.value" :label="item.name" :value="item.value" />
-      </el-select>
-      <el-segmented v-else v-model="activeCategory" :options="categories" :props="{ label: 'name', value: 'value' }">
+    <nav v-if="!personal && activePurpose === 'research'" class="template-categories" aria-label="科研报告类型">
+      <el-segmented v-model="activeCategory" :options="categories" :props="{ label: 'name', value: 'value' }">
         <template #default="{ item }"><el-icon class="template-category-icon"><component :is="item.icon" /></el-icon><span>{{ item.name }}</span></template>
       </el-segmented>
     </nav>
@@ -425,7 +425,7 @@ onMounted(() => { loadTemplates(); loadModels() })
  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
 .is-personal .template-categories { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; }
-.is-personal .template-type-select { flex: 0 0 176px; width: 176px; }
+.is-personal .template-type-select { flex: 0 0 168px; width: 168px; }
 .is-personal .template-categories :deep(.el-segmented) {
  --el-segmented-bg-color: transparent;
  --el-segmented-item-selected-bg-color: var(--ps-blue-soft, #e8f1fa);
