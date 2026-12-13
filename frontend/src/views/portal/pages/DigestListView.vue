@@ -18,7 +18,7 @@
         <el-table-column header-align="center" align="center" prop="period" label="覆盖周期" min-width="220"><template #default="{ row }"><span class="ps-digest-period">{{ row.period }}</span></template></el-table-column>
         <el-table-column header-align="center" align="center" label="状态" min-width="104"><template #default="{ row }"><el-tag :type="({ success: 'success', warning: 'warning', running: 'primary', danger: 'danger' })[statusClass(row.status)] || 'info'">{{ row.status }}</el-tag></template></el-table-column>
         <el-table-column header-align="center" align="center" prop="generatedAt" label="生成时间" min-width="180" sortable="custom" :sort-orders="['descending', 'ascending']"><template #default="{ row }"><time v-if="row.generatedAt">{{ row.generatedAt }}</time><span v-else>—</span></template></el-table-column>
-        <el-table-column header-align="center" label="操作" min-width="240" align="right">
+        <el-table-column header-align="center" label="操作" min-width="240" align="center">
           <template #default="{ row: report }">
             <div class="ps-digest-row-actions">
               <el-button type="primary" plain :disabled="!report.path" @click="router.push(report.path)">{{ report.hasOutput ? '查看' : '生成记录' }}</el-button>
@@ -324,7 +324,7 @@ onMounted(() => { void loadSchedules() })
 .ps-digest-title-copy small { color: var(--ps-muted); font-size: 12px; line-height: 1.5; }
 .ps-digest-records-table time, .ps-digest-period { color: var(--ps-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .ps-digest-records-table time, .ps-digest-period { white-space: nowrap; }
-.ps-digest-row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
+.ps-digest-row-actions { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 8px; }
 .ps-digest-row-actions > .el-button { margin: 0; flex-shrink: 0; }
 .ps-schedule-table :deep(td.el-table__cell) { padding-block: 14px; vertical-align: top; }
 .ps-schedule-table :deep(.cell) { padding-inline: 10px; overflow-wrap: anywhere; }
