@@ -178,7 +178,8 @@ def normalize_digest_document(content, materials, *, generation_options=None, sc
                 label = f'{name}【{publisher}】' if publisher else name
                 url = source_url(source).replace('(', '%28').replace(')', '%29').replace(' ', '%20')
                 references.append(f'[{index}] [{label}]({url})' if url else f'[{index}] {label}')
-            parts = [f'### {len(blocks) + 1}. {title}', summary]
+            markers = ''.join(f'[{index}]' for index in range(1, len(references) + 1))
+            parts = [f'### {len(blocks) + 1}. {title}', f'{summary}{markers}']
             if dates:
                 parts.append(f'发布时间：{max(dates)}')
             parts.extend([f'行业洞察：{insight}', '数据源：', '\n\n'.join(references)])

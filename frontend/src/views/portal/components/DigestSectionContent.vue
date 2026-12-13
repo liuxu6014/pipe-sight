@@ -10,6 +10,12 @@
       <p v-else :class="`ps-digest-${block.role}`" :data-role="block.role" :data-url="block.url" :data-number="block.number">
         <template v-if="block.role === 'source' && block.url">{{ block.number }} <a :href="block.url" target="_blank" rel="noopener noreferrer" @click="editable && $event.preventDefault()">{{ editable ? block.text : cleanSource(block.text) }}</a></template>
         <template v-else-if="block.label"><strong>{{ block.label }}</strong>{{ block.text }}</template>
+        <template v-else-if="block.role === 'summary'">
+          <template v-for="(part, partIndex) in splitCitation(block.text)" :key="partIndex">
+            <sup v-if="part.citation" class="ps-digest-citation">{{ part.text }}</sup>
+            <template v-else>{{ part.text }}</template>
+          </template>
+        </template>
         <template v-else>{{ block.role === 'source' && !editable ? cleanSource(block.text) : block.text }}</template>
       </p>
     </template>
@@ -24,6 +30,18 @@ import { getReportImageBlob } from '@/api/pipeline/assets'
 const props = defineProps({ content: { type: String, default: '' }, editable: Boolean })
 const emit = defineEmits(['update:content'])
 const contentElement = ref()
+function splitCitation(text) {
+  const value = String(text || '')
+  const parts = []
+  let last = 0
+  for (const match of value.matchAll(/\[(\d+)\]/g)) {
+    if (match.index > last) parts.push({ text: value.slice(last, match.index), citation: false })
+    parts.push({ text: match[0], citation: true })
+    last = match.index + match[0].length
+  }
+  if (last < value.length) parts.push({ text: value.slice(last), citation: false })
+  return parts.length ? parts : [{ text: value, citation: false }]
+}
 function syncContent(event) {
   if (!props.editable || event.isComposing) return
   const lines = Array.from(contentElement.value.children).map(node => {
@@ -70,6 +88,7 @@ const blocks = computed(() => props.content.split(/\n+/).filter(line => line.tri
 
 <style scoped>
 .ps-digest-content { font-size: 16px; line-height: 1.75; color: #111; overflow-wrap: anywhere; }
+.ps-digest-citation { color: #1f64a6; font-size: 11px; font-weight: 600; margin-inline: 1px; vertical-align: super; }
 .ps-digest-figure { margin: 20px 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ps-digest-figure img { max-width: 100%; border-radius: 10px; border: 1px solid #e5e7eb; }
 .ps-digest-figure figcaption { color: #64748b; font-size: 13px; text-align: center; }
