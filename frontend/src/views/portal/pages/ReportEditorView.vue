@@ -66,14 +66,21 @@
             <DigestSectionContent v-if="referenceDigest" :ref="el => setSectionBody(section.id, el?.$el)" v-model:content="section.content" :editable="isEditing && !isReadOnly" @update:content="section.words = section.content.length; wordCount = sections.reduce((sum, item) => sum + Number(item.words || 0), 0); markSaving()" />
             <div v-else-if="isEditing && !isReadOnly" key="editing" v-stable-caret v-editable-text="section.content" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body ps-report-section-editable" contenteditable="true" :aria-label="`${section.title}正文`" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)" @input="updateSectionContent($event, section)" @compositionend="updateSectionContent($event, section)" />
             <div v-else key="reading" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body" :aria-label="`${section.title}正文`">
-              <p v-for="({ paragraph, parts }, paragraphIndex) in bodyParagraphs.get(section.id)" :key="paragraphIndex" :class="{ 'ps-report-body-paragraph': isBodyParagraph(paragraph, section.title) }">
-                <template v-for="(part, partIndex) in parts" :key="partIndex">
-                  <sup v-if="part.citation" class="ps-report-citation" :data-citation-position="`${paragraphIndex}-${partIndex}`" :contenteditable="false">
-                    <el-button class="ps-citation-trigger" :auto-insert-space="false" :aria-label="`查看引用 ${part.text}`" @click.stop="showCitation(part.text)">{{ part.text }}</el-button>
-                  </sup>
-                  <template v-else>{{ part.text }}</template>
-                </template>
-              </p>
+              <template v-for="({ paragraph, parts, image }, paragraphIndex) in bodyParagraphs.get(section.id)" :key="paragraphIndex">
+                <figure v-if="image" class="ps-report-inline-figure">
+                  <img v-if="inlineImageSrc(image.assetId)" :src="inlineImageSrc(image.assetId)" :alt="image.alt" loading="lazy" />
+                  <span v-else class="ps-report-inline-loading" role="status">配图加载中…</span>
+                  <figcaption>{{ image.alt }}</figcaption>
+                </figure>
+                <p v-else :class="{ 'ps-report-body-paragraph': isBodyParagraph(paragraph, section.title) }">
+                  <template v-for="(part, partIndex) in parts" :key="partIndex">
+                    <sup v-if="part.citation" class="ps-report-citation" :data-citation-position="`${paragraphIndex}-${partIndex}`" :contenteditable="false">
+                      <el-button class="ps-citation-trigger" :auto-insert-space="false" :aria-label="`查看引用 ${part.text}`" @click.stop="showCitation(part.text)">{{ part.text }}</el-button>
+                    </sup>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </p>
+              </template>
             </div>
           </section>
         </article>
@@ -173,6 +180,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Down
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
 import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
+import { getReportImageBlob } from '@/api/pipeline/assets'
 
 const route = useRoute()
 const router = useRouter()
@@ -339,12 +347,30 @@ async function acceptRewrite() {
     ElMessage.success('已替换所选正文并保存')
   } catch (error) { rewriteError.value = error.message; ElMessage.warning(error.message === 'report has unsaved changes' ? '正文已替换但保存失败，请重试保存' : error.message) }
 }
+const IMAGE_MARKER = /^!\[([^\]]*)\]\(asset:(\d+)\)$/
+const inlineImageUrls = ref({})
+const inlineImagePending = new Set()
+function inlineImageSrc(assetId) {
+  const key = String(assetId)
+  if (inlineImageUrls.value[key]) return inlineImageUrls.value[key]
+  if (!inlineImagePending.has(key)) {
+    inlineImagePending.add(key)
+    getReportImageBlob(key)
+      .then(blob => {
+        if (blob && blob.size) inlineImageUrls.value = { ...inlineImageUrls.value, [key]: URL.createObjectURL(blob) }
+      })
+      .catch(() => {})
+      .finally(() => inlineImagePending.delete(key))
+  }
+  return ''
+}
 const bodyParagraphs = computed(() => new Map(sections.value.map(section => [
   section.id,
-  String(section.content || '').split(/\n+/).filter(Boolean).map(paragraph => ({
-    paragraph,
-    parts: reportCitationParts(paragraph, section.title, citations.value.length)
-  }))
+  String(section.content || '').split(/\n+/).filter(Boolean).map(paragraph => {
+    const image = paragraph.match(IMAGE_MARKER)
+    if (image) return { paragraph, parts: [], image: { alt: image[1] || '配图', assetId: image[2] } }
+    return { paragraph, parts: reportCitationParts(paragraph, section.title, citations.value.length) }
+  })
 ])))
 const citationCards = computed(() => {
   const positionsBySource = new Map(citations.value.map(source => [`[${source.id}]`, []]))
@@ -871,4 +897,8 @@ onBeforeUnmount(() => {
   .ps-editor-layout > .ps-editor-inspector { grid-column: 1; max-height: min(24dvh, 180px); overflow-y: auto; }
   .ps-editor-layout > .ps-document-editor { grid-column: 1; min-height: 0; }
 }
+.ps-report-inline-figure { margin: 18px 0 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.ps-report-inline-figure img { max-width: 100%; border-radius: 10px; border: 1px solid var(--ps-line, #e5e7eb); box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
+.ps-report-inline-figure figcaption { color: var(--ps-muted, #526277); font-size: 12px; line-height: 1.6; text-align: center; }
+.ps-report-inline-loading { display: inline-flex; align-items: center; justify-content: center; width: min(100%, 520px); height: 180px; border-radius: 10px; background: var(--el-fill-color-lighter, #f5f7fa); color: var(--ps-muted, #526277); font-size: 13px; }
 </style>

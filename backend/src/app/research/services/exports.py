@@ -184,12 +184,56 @@ class ResearchReportExportService:
                 row.status, row.error = 'completed', None
                 if row.type == 'image':
                     await cls._generate_caption(row, db)
+                    await cls._embed_image(row, db)
             except asyncio.CancelledError:
                 raise
             except Exception:
                 row.status, row.error = 'failed', '资源生成失败；请检查模型配置后明确重试'
             row.updated_at = utcnow()
             await db.commit()
+
+    @classmethod
+    async def _embed_image(cls, row, db) -> None:
+        """图片生成完成后，把 Markdown 图片标记插入报告正文的对应章节。"""
+        from app.research.repositories.research_repository import ResearchDao  # noqa: PLC0415
+
+        report = await ResearchDao.get_report(db, row.report_id, None, lock=True)
+        if report is None:
+            return
+        content = str(report.content or '')
+        marker_id = f'asset:{row.id}'
+        if marker_id in content:
+            return
+        kind = (row.config_snapshot or {}).get('kind') or 'illustration'
+        caption = (row.caption or '').strip()
+        if not caption:
+            caption = {'concept': '概念图', 'mindmap': '思维导图'}.get(kind, '配图')
+        marker = f'![{caption}]({marker_id})'
+        blocks = content.split('\n\n')
+        headings = [
+            index for index, block in enumerate(blocks)
+            if block.lstrip().startswith('**') or block.lstrip().startswith('### ')
+        ]
+        boundaries = headings + [len(blocks)]
+        sections = list(zip(boundaries, boundaries[1:])) or [(0, len(blocks))]
+        usable = [item for item in sections if not blocks[item[0]].lstrip().startswith('**参考')] or sections
+        if kind == 'mindmap':
+            target = usable[-1]
+        elif kind == 'concept':
+            target = usable[min(1, len(usable) - 1)]
+        else:
+            try:
+                position = max(1, int(str(row.position or '1')))
+            except ValueError:
+                position = 1
+            target = usable[(position - 1) % len(usable)]
+        insert_at = target[1]
+        if insert_at <= target[0]:
+            insert_at = target[0] + 1
+        blocks.insert(min(insert_at, len(blocks)), marker)
+        report.content = '\n\n'.join(blocks)
+        report.version += 1
+        report.updated_at = utcnow()
 
     @classmethod
     async def _generate_caption(cls, row, db) -> None:

@@ -167,6 +167,18 @@ class ResearchExecutionService:
                 from app.research.services.exports import ResearchReportExportService  # noqa: PLC0415
 
                 await ResearchReportExportService.queue_images(result_db, job, report)
+                image_config = (job.config_snapshot.get('template') or {}).get('image_config') or {}
+                if image_config.get('enabled'):
+                    from app.research.services.diagrams import ResearchReportDiagramService  # noqa: PLC0415
+
+                    for enqueue in (
+                        ResearchReportDiagramService.create_concept,
+                        ResearchReportDiagramService.create_mindmap,
+                    ):
+                        try:
+                            await enqueue(result_db, user_id=user_id, report_id=report.id)
+                        except Exception:  # noqa: BLE001 —— 图形失败不影响正文入库
+                            logger.warning('自动生成图形失败，跳过：报告 %s', report.id)
                 await ResearchDao.record_schedule_generation(result_db, job)
                 await result_db.commit()
         except asyncio.CancelledError:
