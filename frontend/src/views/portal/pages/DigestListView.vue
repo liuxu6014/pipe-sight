@@ -6,7 +6,7 @@
     <section v-if="activeTab !== '自动任务'" ref="listRegion" class="ps-panel ps-digest-list ps-list-scroll" tabindex="0" aria-label="简报列表">
       <el-table v-if="filteredReports.length" :data="pagedReports" row-key="id" :max-height="listHeight" :default-sort="tableSort" @sort-change="changeReportSort" style="width: 100%" class="ps-digest-records-table">
         <el-table-column type="index" label="序号" width="72" header-align="center" align="center" :index="indexMethod" />
-        <el-table-column header-align="center" align="center" prop="title" label="简报名称" min-width="320" sortable="custom" :sort-orders="['ascending', 'descending']"><template #default="{ row }">
+        <el-table-column header-align="center" prop="title" label="简报名称" min-width="320" sortable="custom" :sort-orders="['ascending', 'descending']"><template #default="{ row }">
           <div class="ps-digest-identity">
             <el-icon class="ps-digest-file-icon" aria-hidden="true"><Document /></el-icon>
             <div class="ps-digest-title-copy">
@@ -15,11 +15,11 @@
             </div>
           </div>
         </template></el-table-column>
-        <el-table-column header-align="center" align="center" label="类型" min-width="90"><template #default="{ row }"><el-tag effect="plain" :type="scheduleType(row.reportType || row.type) === '月报' ? 'success' : 'primary'">{{ scheduleType(row.reportType || row.type) }}</el-tag></template></el-table-column>
-        <el-table-column header-align="center" align="center" prop="period" label="覆盖周期" min-width="220"><template #default="{ row }"><span class="ps-digest-period">{{ row.period }}</span></template></el-table-column>
-        <el-table-column header-align="center" align="center" label="状态" min-width="104"><template #default="{ row }"><el-tag :type="({ success: 'success', warning: 'warning', running: 'primary', danger: 'danger' })[statusClass(row.status)] || 'info'">{{ row.status }}</el-tag></template></el-table-column>
-        <el-table-column header-align="center" align="center" prop="generatedAt" label="生成时间" min-width="180" sortable="custom" :sort-orders="['descending', 'ascending']"><template #default="{ row }"><time v-if="row.generatedAt">{{ row.generatedAt }}</time><span v-else>—</span></template></el-table-column>
-        <el-table-column header-align="center" label="操作" min-width="240" align="center">
+        <el-table-column header-align="center" align="center" label="类型" width="90"><template #default="{ row }"><el-tag effect="plain" :type="scheduleType(row.reportType || row.type) === '月报' ? 'success' : 'primary'">{{ scheduleType(row.reportType || row.type) }}</el-tag></template></el-table-column>
+        <el-table-column header-align="center" prop="period" label="覆盖周期" width="220"><template #default="{ row }"><span class="ps-digest-period">{{ row.period }}</span></template></el-table-column>
+        <el-table-column header-align="center" label="状态" width="104"><template #default="{ row }"><el-tag :type="({ success: 'success', warning: 'warning', running: 'primary', danger: 'danger' })[statusClass(row.status)] || 'info'">{{ row.status }}</el-tag></template></el-table-column>
+        <el-table-column header-align="center" prop="generatedAt" label="生成时间" width="180" sortable="custom" :sort-orders="['descending', 'ascending']"><template #default="{ row }"><time v-if="row.generatedAt">{{ row.generatedAt }}</time><span v-else>—</span></template></el-table-column>
+        <el-table-column header-align="center" label="操作" width="240" align="right">
           <template #default="{ row: report }">
             <div class="ps-digest-row-actions">
               <el-button type="primary" plain :disabled="!report.path" @click="router.push(report.path)">{{ report.hasOutput ? '查看' : '生成记录' }}</el-button>
@@ -318,15 +318,15 @@ onMounted(() => { void loadSchedules() })
 .ps-digest-records-table :deep(th.el-table__cell) { padding-block: 10px; color: var(--ps-muted); font-size: 12px; font-weight: 500; }
 .ps-digest-records-table :deep(.cell) { padding-inline: 16px; }
 .ps-digest-records-table :deep(.el-table__inner-wrapper::before) { display: none; }
-.ps-digest-identity { display: flex; align-items: center; gap: 12px; width: min(100%, 560px); margin: 0 auto; min-width: 0; }
-.ps-digest-file-icon { flex: 0 0 36px; width: 36px; height: 40px; border-radius: 8px; background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 20px; }
+.ps-digest-identity { display: flex; align-items: flex-start; gap: 12px; min-width: 0; }
+.ps-digest-file-icon { flex: 0 0 36px; width: 36px; height: 40px; margin-top: 2px; border-radius: 8px; background: var(--el-color-primary-light-9); color: var(--el-color-primary); font-size: 20px; }
 .ps-digest-title-copy { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .ps-digest-title-link { max-width: 100%; color: var(--ps-ink); font-size: 15px; font-weight: 600; line-height: 1.6; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .ps-digest-title-link:hover { color: var(--el-color-primary); }
 .ps-digest-title-copy small { color: var(--ps-muted); font-size: 12px; line-height: 1.5; }
 .ps-digest-records-table time, .ps-digest-period { color: var(--ps-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .ps-digest-records-table time, .ps-digest-period { white-space: nowrap; }
-.ps-digest-row-actions { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 8px; }
+.ps-digest-row-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: nowrap; gap: 8px; }
 .ps-digest-row-actions > .el-button { margin: 0; flex-shrink: 0; }
 .ps-schedule-table :deep(td.el-table__cell) { padding-block: 14px; vertical-align: top; }
 .ps-schedule-table :deep(.cell) { padding-inline: 10px; overflow-wrap: anywhere; }
