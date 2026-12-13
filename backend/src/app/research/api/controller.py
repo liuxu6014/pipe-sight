@@ -367,7 +367,9 @@ async def delete_pipeline_research_report(
     query_db: Annotated[AsyncSession, DBSessionDependency()],
     current_user: Annotated[CurrentUserModel, CurrentUserDependency()],
 ) -> Response:
-    data = await ResearchReportService.delete_report(query_db, user_id=current_user.user.user_id, report_id=report_id)
+    data = await ResearchReportService.delete_report(
+        query_db, user_id=current_user.user.user_id, report_id=report_id, include_all=bool(current_user.user.admin)
+    )
     return ResponseUtil.success(data=data, msg='报告已删除')
 
 

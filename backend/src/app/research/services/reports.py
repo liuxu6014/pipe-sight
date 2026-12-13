@@ -79,8 +79,9 @@ class ResearchReportService:
         return {**report_serializer(row), 'readOnly': str(row.user_id) != str(user_id)}
 
     @classmethod
-    async def delete_report(cls, db, *, user_id, report_id) -> dict:
-        report = await cls._owned(db, user_id, report_id, lock=True)
+    async def delete_report(cls, db, *, user_id, report_id, include_all=False) -> dict:
+        # 管理员（include_all）可删除任意用户的成果；普通用户仅限本人。
+        report = await cls._owned(db, user_id, report_id, lock=True, include_all=include_all)
         # Lock children too: a retry/export worker must not start during deletion.
         jobs = list(
             await db.scalars(
