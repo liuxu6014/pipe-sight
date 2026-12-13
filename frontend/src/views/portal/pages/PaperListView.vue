@@ -33,6 +33,11 @@
             <router-link class="ps-paper-title" :to="`/portal/papers/${paper.id}`">{{ paper.titleZh }}</router-link>
             <div v-if="paper.title && paper.title.trim() !== paper.titleZh?.trim()" class="ps-paper-en-title">{{ paper.title }}</div>
             <div class="ps-paper-byline"><span>作者：{{ paper.authors.join(' · ') }}</span><span v-if="paper.institutions.length">机构：{{ paper.institutions.join('；') }}</span></div>
+            <div v-if="cooperationInfo(paper).partners.length || cooperationInfo(paper).cooperation" class="ps-paper-partners" aria-label="潜在合作高校及科研院所">
+              <span class="ps-paper-partners-label">潜在合作</span>
+              <el-tag v-for="partner in cooperationInfo(paper).partners" :key="partner" size="small" effect="plain" class="ps-partner-tag" @click="filterByPartner(partner)">{{ partner }}</el-tag>
+              <span v-if="cooperationInfo(paper).cooperation" class="ps-paper-cooperation">{{ cooperationInfo(paper).cooperation }}</span>
+            </div>
             <p class="ps-paper-summary">{{ paper.abstract }}</p>
           </div>
           <div class="ps-paper-card-footer">
@@ -101,7 +106,7 @@ import { getPipelineContentFilters, listPipelineIntelligence, savePipelineWorksp
 import { normalizePortalPaper } from '@/store/modules/portal'
 import { useListQuery, useListRequest, useListWorkspace, validPage } from '@/utils/portal/listQuery'
 import { cleanSummary } from '@/utils/portal/discovery'
-import { contentCategory, collectionTime } from '@/utils/portal/contentPresentation'
+import { contentCategory, collectionTime, paperCooperation } from '@/utils/portal/contentPresentation'
 
 const portalStore = usePortalStore()
 const query = useListQuery({ q: '', year: 'all', years: [], journals: [], classification: '', institution: '', page: 1, size: 10 })
@@ -189,6 +194,13 @@ function applyYearDraft() {
   changeYearRange([String(from), String(to)])
   yearPickerOpen.value = false
 }
+function cooperationInfo(paper) {
+  return paperCooperation(paper)
+}
+function filterByPartner(partner) {
+  institution.value = partner
+  currentPage.value = 1
+}
 function resetFilters() {
   const unchanged = !keyword.value && year.value === 'all' && !yearRange.value?.length && !journals.value.length && !classification.value && !institution.value && currentPage.value === 1
   keyword.value = ''; year.value = 'all'; yearRange.value = []; journals.value = []; classification.value = ''; institution.value = ''; currentPage.value = 1
@@ -249,6 +261,11 @@ function doiUrl(paper) {
 .ps-paper-title:focus-visible, .ps-paper-doi:focus-visible { outline: 2px solid var(--ps-blue); outline-offset: 3px; border-radius: 4px; }
 .ps-paper-main .ps-paper-en-title { margin: 4px 0 0; overflow-wrap: anywhere; }
 .ps-paper-byline { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 5px; color: var(--ps-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.ps-paper-partners { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
+.ps-paper-partners-label { color: var(--ps-muted); font-size: 13px; }
+.ps-paper-cooperation { color: var(--ps-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.ps-partner-tag { cursor: pointer; }
+.ps-partner-tag:hover { color: var(--ps-blue); border-color: var(--ps-blue); }
 .ps-paper-main > .ps-paper-summary { display: block; margin: 9px 0 0; color: var(--ps-ink-2); font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
 .ps-paper-card-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 12px; }
 .ps-paper-topic-tags { flex: 1 1 260px; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
