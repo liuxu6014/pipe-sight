@@ -14,6 +14,10 @@ from app.research.models.research_models import PipelineReport
 
 SearchCursor = tuple[int, datetime, str, int]
 
+# 检索结果总数封顶：精确 COUNT 对常见二字关键词会全表扫描（数秒），而分页展示本就不需要
+# 精确到成千上万。用 LIMIT 提前停止，把 count 从秒级降到百毫秒级；前端也只展示前 100 页。
+COUNT_CAP = 500
+
 
 def _contains(value: str) -> str:
     return '%' + value.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
@@ -280,8 +284,9 @@ class ContentDao:
     @classmethod
     async def _count(cls, db: Any, model: Any, **filters: Any) -> int:
         statement, _, _ = cls.query(model, **filters)
-        # Count the joined rows directly instead of materializing every column in a subquery.
-        return (await db.execute(statement.with_only_columns(func.count()))).scalar_one()
+        # 封顶计数：只取常数列并 LIMIT COUNT_CAP，避免为常见关键词做精确 count 全表扫描。
+        capped = statement.with_only_columns(literal(1)).limit(COUNT_CAP).subquery()
+        return (await db.execute(select(func.count()).select_from(capped))).scalar_one()
 
     @classmethod
     async def list_articles(cls, db: Any, **filters: Any) -> list[Any]:
