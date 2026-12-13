@@ -173,7 +173,7 @@ class ResearchExecutionService:
 
                 await ResearchReportExportService.queue_images(result_db, job, report)
                 image_config = (job.config_snapshot.get('template') or {}).get('image_config') or {}
-                if image_config.get('enabled'):
+                if image_config.get('enabled') and str(getattr(report, 'type', '')).lower() not in {'daily', 'weekly', 'monthly'}:
                     from app.research.services.diagrams import ResearchReportDiagramService  # noqa: PLC0415
 
                     for enqueue in (

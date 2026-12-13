@@ -104,8 +104,32 @@ class ResearchReportExportService:
         rows = await ResearchDao.list_assets(db, report_id, 'export')
         return {'rows': [cls._record_dict(row) for row in rows], 'total': len(rows)}
 
+    @staticmethod
+    def _content_sections(content: str) -> 'list[tuple[str, str]]':
+        """从正文拆出（章节标题, 正文），排除参考资料。"""
+        sections = []
+        current_title = ''
+        current_lines: list[str] = []
+        for block in content.split('\n\n'):
+            stripped = block.strip()
+            if stripped.startswith('**') and stripped.endswith('**') and len(stripped) <= 60:
+                if current_title and '参考' not in current_title and current_lines:
+                    sections.append((current_title, '\n'.join(current_lines)))
+                current_title = stripped.strip('*').strip()
+                current_lines = []
+            elif current_title:
+                if stripped.startswith('!['):
+                    continue
+                current_lines.append(stripped)
+        if current_title and '参考' not in current_title and current_lines:
+            sections.append((current_title, '\n'.join(current_lines)))
+        return sections
+
     @classmethod
     async def queue_images(cls, db, job, report) -> None:
+        # 情报简报（日报/周报/月报）不生成配图。
+        if str(getattr(report, 'type', '') or '').lower() in {'daily', 'weekly', 'monthly'}:
+            return
         config = job.config_snapshot['template'].get('image_config') or {}
         if not config.get('enabled'):
             return
@@ -116,19 +140,27 @@ class ResearchReportExportService:
         if not 1 <= count <= 10:  # noqa: PLR2004
             raise ServiceException(message='配图数量须在 1 至 10 之间')
         text_model = job.config_snapshot.get('model')
+        sections = cls._content_sections(str(report.content or ''))
         for index in range(count):
+            section_title, section_text = sections[index % len(sections)] if sections else ('', '')
+            excerpt = section_text[:400].strip()
+            base_prompt = str(config.get('prompt') or report.title)
+            prompt = f'{base_prompt}\n本节内容：{excerpt}' if excerpt else base_prompt
             row = PipelineReportAsset(
                 report_id=report.id,
                 task_id=job.id,
                 type='image',
                 mime_type='image/png',
-                prompt=str(config.get('prompt') or report.title),
+                prompt=prompt,
                 model_id=parse_business_id(model['id']),
                 config_snapshot={
                     'model': deepcopy(model),
                     'image_config': deepcopy(config),
                     'text_model': deepcopy(text_model) if text_model else None,
                     'title': report.title,
+                    'section_index': index % len(sections) if sections else 0,
+                    'section_title': section_title,
+                    'section_excerpt': excerpt,
                 },
                 position=str(index + 1),
                 status='queued',
@@ -223,17 +255,78 @@ class ResearchReportExportService:
             target = usable[min(1, len(usable) - 1)]
         else:
             try:
-                position = max(1, int(str(row.position or '1')))
+                position = max(0, int(str((row.config_snapshot or {}).get('section_index') or 0)))
             except ValueError:
-                position = 1
-            target = usable[(position - 1) % len(usable)]
+                position = 0
+            target = usable[position % len(usable)]
         insert_at = target[1]
         if insert_at <= target[0]:
             insert_at = target[0] + 1
-        blocks.insert(min(insert_at, len(blocks)), marker)
-        report.content = '\n\n'.join(blocks)
-        report.version += 1
+        lead_in = await cls._figure_lead_in(row, db)
+        insert_blocks = ([lead_in] if lead_in else []) + [marker]
+        for offset, block in enumerate(insert_blocks):
+            blocks.insert(min(insert_at + offset, len(blocks)), block)
+        report.content = cls._renumber_figures('\n\n'.join(blocks))
+        # 插图属于内容补充，不产生新版本号，避免与历史版本快照脱节。
         report.updated_at = utcnow()
+
+    @classmethod
+    async def _figure_lead_in(cls, row, db) -> str:
+        """让正文用一句话引出配图（编号在重排阶段统一写入）。"""
+        snapshot = row.config_snapshot or {}
+        text_model = snapshot.get('text_model')
+        excerpt = str(snapshot.get('section_excerpt') or '')[:600]
+        if not text_model or not excerpt:
+            return ''
+        caption = (row.caption or '').strip() or snapshot.get('section_title') or ''
+        try:
+            answer = await ModelGateway.call(
+                db,
+                text_model,
+                capability='text_generate',
+                prompt=(
+                    '下面是一段科技报告正文和一张即将插入的配图。请写一句引出配图的话，'
+                    '不超过45字，以“如图所示，”开头（不要写具体编号），概括图与该段内容的对应关系。'
+                    '只能依据给定段落，不得编造数据或结论，不要使用引号。\n'
+                    f'段落：{excerpt}\n配图内容：{caption}'
+                ),
+                system_prompt='你是科技报告编辑，只输出一句话，不输出解释。',
+                request_id=f'{row.id}:lead',
+                task_id=row.task_id,
+            )
+        except Exception:  # noqa: BLE001 —— 引出语失败不阻塞配图入库
+            return ''
+        text = str(answer or '').strip().strip('。')
+        if not text:
+            return ''
+        text = text.replace('如图X所示', '如图所示')
+        return text + '。'
+
+    @staticmethod
+    def _renumber_figures(content: str) -> str:
+        """按正文出现顺序给图片编「图N」号，并同步引出语的编号。"""
+        import re  # noqa: PLC0415
+
+        blocks = content.split('\n\n')
+        marker_pattern = re.compile(r'^!\[(.*?)\]\(asset:(\d+)\)$')
+        number = 0
+        numbers = {}
+        for index, block in enumerate(blocks):
+            match = marker_pattern.match(block.strip())
+            if not match:
+                continue
+            number += 1
+            caption = re.sub(r'^图\d+\s*', '', match.group(1).strip()) or '配图'
+            blocks[index] = f'![图{number} {caption}](asset:{match.group(2)})'
+            numbers[index] = number
+        for index, figure_number in numbers.items():
+            if index == 0:
+                continue
+            previous = blocks[index - 1].strip()
+            if previous.startswith('如图') and previous.endswith('。'):
+                rest = re.sub(r'^(?:如图[\dX]*所示[，,]|如图所示[，,])+', '', previous)
+                blocks[index - 1] = f'如图{figure_number}所示，{rest}'
+        return '\n\n'.join(blocks)
 
     @classmethod
     async def _generate_caption(cls, row, db) -> None:

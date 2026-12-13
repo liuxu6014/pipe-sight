@@ -203,6 +203,8 @@ class ResearchReportDiagramService:
     @classmethod
     async def create_concept(cls, db, *, user_id, report_id) -> dict:
         report = await ResearchReportService._owned(db, user_id, report_id)
+        if str(getattr(report, 'type', '') or '').lower() in {'daily', 'weekly', 'monthly'}:
+            raise ServiceException(message='情报简报不支持配图')
         snapshot = await cls._history_snapshot(db, report)
         text_model = await cls._text_model(db, snapshot)
         image_model = snapshot.get('image_model')
@@ -215,6 +217,8 @@ class ResearchReportDiagramService:
     @classmethod
     async def create_mindmap(cls, db, *, user_id, report_id) -> dict:
         report = await ResearchReportService._owned(db, user_id, report_id)
+        if str(getattr(report, 'type', '') or '').lower() in {'daily', 'weekly', 'monthly'}:
+            raise ServiceException(message='情报简报不支持配图')
         snapshot = await cls._history_snapshot(db, report)
         text_model = await cls._text_model(db, snapshot)
         tree = await cls._extract(db, report, kind='mindmap')
@@ -256,15 +260,27 @@ async def render_mindmap_png(tree: dict) -> bytes:
     except ImportError as error:
         raise ServiceException(message='服务端未安装 graphviz，不能生成思维导图') from error
 
+    def wrap(text: str, width: int = 14) -> str:
+        value = str(text or '').strip()
+        if not value:
+            return ''
+        lines = [value[index:index + width] for index in range(0, len(value), width)]
+        return '\\n'.join(lines[:4])
+
     def build() -> bytes:
         font = 'WenQuanYi Zen Hei'
+        # 横向分层（根在左、层级向右展开），并把长标签折行，避免生成数万像素宽的细条。
         dot = graphviz.Digraph(
             format='png',
-            graph_attr={'fontname': font},
-            node_attr={'shape': 'box', 'style': 'rounded,filled', 'fillcolor': '#eef5fb', 'fontname': font},
-            edge_attr={'fontname': font},
+            graph_attr={'fontname': font, 'rankdir': 'LR', 'ranksep': '0.45', 'nodesep': '0.3', 'dpi': '110', 'pad': '0.2'},
+            node_attr={
+                'shape': 'box', 'style': 'rounded,filled', 'fillcolor': '#eef5fb',
+                'fontname': font, 'fontsize': '12', 'margin': '0.12,0.06',
+            },
+            edge_attr={'fontname': font, 'color': '#94a3b8'},
         )
-        dot.node('root', tree.get('title') or '主题', shape='box', style='rounded,filled', fillcolor='#dbeafe', fontname=font)
+        dot.node('root', wrap(tree.get('title') or '主题', 16), shape='box', style='rounded,filled',
+                 fillcolor='#dbeafe', fontname=font, fontsize='14')
         counter = 0
 
         def add(parent_id, children):
@@ -272,7 +288,7 @@ async def render_mindmap_png(tree: dict) -> bytes:
             for child in children or []:
                 counter += 1
                 node_id = f'n{counter}'
-                dot.node(node_id, child.get('name') or '')
+                dot.node(node_id, wrap(child.get('name') or ''))
                 dot.edge(parent_id, node_id)
                 add(node_id, child.get('children'))
 
