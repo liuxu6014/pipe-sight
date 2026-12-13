@@ -8,7 +8,6 @@
         <span class="report-management-scope" aria-live="polite">共 {{ total }} 份</span>
         <div class="heading-actions">
           <el-button v-if="selectedIds.length" plain type="danger" :icon="Delete" :loading="batchDeleting" :disabled="batchDeleting" @click="handleBatchDelete">批量删除（{{ selectedIds.length }}）</el-button>
-          <el-button v-if="reportKind !== 'digest'" type="primary" :icon="Refresh" :loading="loading" @click="loadReports">刷新列表</el-button>
         </div>
       </div>
     </el-card>
@@ -64,7 +63,7 @@ import { usePagedResults } from '@/utils/portal/usePagedResults'
 import useUserStore from '@/store/modules/user'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Download, Refresh, View } from '@element-plus/icons-vue'
+import { Delete, Download, View } from '@element-plus/icons-vue'
 import { deletePipelineResearchReport, exportPipelineReport, listPipelineAdminReports } from '@/api/pipeline/intelligence'
 import { canExportReport, getReportStatusMeta } from '@/utils/pipeline/reportPresentation'
 import ReportDetailDialog from './components/ReportDetailDialog.vue'
