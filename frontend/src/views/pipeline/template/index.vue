@@ -307,7 +307,21 @@ onMounted(() => { loadTemplates(); loadModels() })
 }
 .template-contract-note { margin-bottom: 14px; }
 .template-purposes { flex-shrink: 0; padding: 10px 0 0; }
-.is-personal > .template-purposes { padding-inline: 20px; }
+.is-personal > .template-purposes { padding: 14px 20px 0; border-bottom: 1px solid var(--ps-line); }
+.is-personal > .template-purposes :deep(.el-segmented) {
+ --el-segmented-bg-color: transparent;
+ --el-segmented-item-selected-bg-color: transparent;
+ --el-segmented-item-selected-color: var(--ps-blue, #1f64a6);
+ background: transparent; padding: 0; border-radius: 0;
+}
+.is-personal > .template-purposes :deep(.el-segmented__group) { gap: 28px; }
+.is-personal > .template-purposes :deep(.el-segmented__item) {
+ padding: 4px 0 10px; font-size: 15px; font-weight: 600; color: var(--ps-muted, #526277);
+ border-radius: 0; box-shadow: inset 0 -2px 0 transparent;
+}
+.is-personal > .template-purposes :deep(.el-segmented__item.is-selected) {
+ color: var(--ps-blue, #1f64a6); box-shadow: inset 0 -2px 0 currentColor;
+}
 .template-toolbar {
  display: flex; align-items: center; gap: 10px; padding: 12px 16px;
  background: var(--el-bg-color); border: 1px solid var(--el-border-color-light); border-radius: 8px;
@@ -345,7 +359,7 @@ onMounted(() => { loadTemplates(); loadModels() })
  display: flex; flex-direction: column; overflow: hidden;
  border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-paper);
 }
-.is-personal > .template-toolbar { flex-shrink: 0; padding: 16px 20px 12px; border: 0; border-radius: 0; background: transparent; }
+.is-personal > .template-toolbar { flex-shrink: 0; padding: 14px 20px 10px; border: 0; border-radius: 0; background: transparent; }
 .is-personal > .template-toolbar :deep(.el-input__wrapper),
 .is-personal > .template-toolbar :deep(.el-select__wrapper) { border-radius: 6px; }
 .is-personal > .template-toolbar :deep(.el-input__wrapper:focus-within),
@@ -354,7 +368,7 @@ onMounted(() => { loadTemplates(); loadModels() })
  outline: none;
  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
-.is-personal > .template-categories { flex-shrink: 0; padding: 0 20px 12px; border-bottom: 1px solid var(--ps-line); }
+.is-personal > .template-categories { flex-shrink: 0; padding: 0 20px 12px; }
 .is-personal > .template-categories :deep(.el-segmented) {
  --el-segmented-bg-color: transparent;
  --el-segmented-item-selected-bg-color: var(--ps-blue-soft, #e8f1fa);
