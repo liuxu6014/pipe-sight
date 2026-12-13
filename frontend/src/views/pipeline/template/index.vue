@@ -15,7 +15,10 @@
       <el-button v-if="canSaveTemplate" type="primary" :icon="Plus" :disabled="activePurpose === 'digest' && (loading || !!templateError)" @click="createTemplate">新建模板</el-button>
     </section>
     <nav v-if="activePurpose === 'research'" class="template-categories" aria-label="科研报告类型">
-      <el-segmented v-model="activeCategory" :options="categories" :props="{ label: 'name', value: 'value' }">
+      <el-select v-if="personal" v-model="activeCategory" class="template-type-select" aria-label="科研报告类型">
+        <el-option v-for="item in categories" :key="item.value" :label="item.name" :value="item.value" />
+      </el-select>
+      <el-segmented v-else v-model="activeCategory" :options="categories" :props="{ label: 'name', value: 'value' }">
         <template #default="{ item }"><el-icon class="template-category-icon"><component :is="item.icon" /></el-icon><span>{{ item.name }}</span></template>
       </el-segmented>
     </nav>
@@ -422,6 +425,7 @@ onMounted(() => { loadTemplates(); loadModels() })
  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
 .is-personal .template-categories { order: 1; flex: 0 1 auto; min-width: 0; padding: 0; }
+.is-personal .template-type-select { flex: 0 0 176px; width: 176px; }
 .is-personal .template-categories :deep(.el-segmented) {
  --el-segmented-bg-color: transparent;
  --el-segmented-item-selected-bg-color: var(--ps-blue-soft, #e8f1fa);
