@@ -32,7 +32,7 @@
         <el-table-column label="最后采集" width="180" align="center">
           <template #default="{ row }">{{ formatBusinessTime(row.lastRunAt ?? row.last_run_at) || '—' }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="230" align="center">
+        <el-table-column label="是否启用" width="230" align="center">
           <template #default="{ row }">
             <div class="source-list-actions" role="group" :aria-label="`${row.name}操作`">
               <el-button v-if="canSourceSave && !isExternalSource(row)" plain type="primary" :disabled="busy" @click="openEditDialog(row)">编辑</el-button>
