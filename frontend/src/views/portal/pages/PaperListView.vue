@@ -33,10 +33,12 @@
             <router-link class="ps-paper-title" :to="`/portal/papers/${paper.id}`">{{ paper.titleZh }}</router-link>
             <div v-if="paper.title && paper.title.trim() !== paper.titleZh?.trim()" class="ps-paper-en-title">{{ paper.title }}</div>
             <div class="ps-paper-byline"><span>作者：{{ paper.authors.join(' · ') }}</span><span v-if="paper.institutions.length">机构：{{ paper.institutions.join('；') }}</span></div>
-            <div v-if="cooperationInfo(paper).partners.length || cooperationInfo(paper).cooperation" class="ps-paper-partners" aria-label="潜在合作高校及科研院所">
-              <span class="ps-paper-partners-label">潜在合作</span>
-              <el-tag v-for="partner in cooperationInfo(paper).partners" :key="partner" size="small" effect="plain" class="ps-partner-tag" @click="filterByPartner(partner)">{{ partner }}</el-tag>
-              <span v-if="cooperationInfo(paper).cooperation" class="ps-paper-cooperation">{{ cooperationInfo(paper).cooperation }}</span>
+            <div v-if="cooperationInfo(paper).partners.length || cooperationInfo(paper).cooperation" class="ps-paper-cooperation-box">
+              <div v-if="cooperationInfo(paper).partners.length" class="ps-paper-partners" aria-label="潜在合作高校及科研院所">
+                <span class="ps-paper-partners-label">潜在合作</span>
+                <el-tag v-for="partner in cooperationInfo(paper).partners" :key="partner" size="small" effect="plain" class="ps-partner-tag" @click="filterByPartner(partner)">{{ partner }}</el-tag>
+              </div>
+              <p v-if="cooperationInfo(paper).cooperation" class="ps-paper-cooperation">{{ cooperationInfo(paper).cooperation }}</p>
             </div>
             <p class="ps-paper-summary">{{ paper.abstract }}</p>
           </div>
@@ -261,9 +263,10 @@ function doiUrl(paper) {
 .ps-paper-title:focus-visible, .ps-paper-doi:focus-visible { outline: 2px solid var(--ps-blue); outline-offset: 3px; border-radius: 4px; }
 .ps-paper-main .ps-paper-en-title { margin: 4px 0 0; overflow-wrap: anywhere; }
 .ps-paper-byline { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 5px; color: var(--ps-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
-.ps-paper-partners { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 7px; }
-.ps-paper-partners-label { color: var(--ps-muted); font-size: 13px; }
-.ps-paper-cooperation { color: var(--ps-muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.ps-paper-cooperation-box { margin-top: 8px; display: flex; flex-direction: column; gap: 5px; }
+.ps-paper-partners { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ps-paper-partners-label { color: var(--ps-muted); font-size: 13px; flex-shrink: 0; }
+.ps-paper-cooperation { margin: 0; color: var(--ps-muted); font-size: 13px; line-height: 1.65; overflow-wrap: anywhere; }
 .ps-partner-tag { cursor: pointer; }
 .ps-partner-tag:hover { color: var(--ps-blue); border-color: var(--ps-blue); }
 .ps-paper-main > .ps-paper-summary { display: block; margin: 9px 0 0; color: var(--ps-ink-2); font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
