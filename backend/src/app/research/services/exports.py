@@ -267,8 +267,17 @@ class ResearchReportExportService:
         for offset, block in enumerate(insert_blocks):
             blocks.insert(min(insert_at + offset, len(blocks)), block)
         report.content = cls._renumber_figures('\n\n'.join(blocks))
-        # 插图属于内容补充，不产生新版本号，避免与历史版本快照脱节。
+        # 插图属于内容补充，不产生新版本号；同步当前版本的 content，
+        # 避免版本内容与报告正文不一致导致前端降级为纯文本渲染。
         report.updated_at = utcnow()
+        from app.research.models.research_models import PipelineReportVersion  # noqa: PLC0415
+        from sqlalchemy import update  # noqa: PLC0415
+
+        await db.execute(
+            update(PipelineReportVersion)
+            .where(PipelineReportVersion.report_id == report.id, PipelineReportVersion.version == report.version)
+            .values(content=report.content)
+        )
 
     @classmethod
     async def _figure_lead_in(cls, row, db) -> str:

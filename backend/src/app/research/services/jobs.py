@@ -52,11 +52,13 @@ class ResearchJobService:
         period = data.get('period') or []
         if len(period) != 2:
             raise ServiceException(message='周报和月报需要完整的报告周期')
+        keywords = [str(term).strip() for term in (data.get('keywords') or []) if str(term).strip()][:20]
         try:
             scope = PipelineDigestScreeningModel(
                 period=[date.fromisoformat(str(value)[:10]) for value in period],
                 report_type=kind,
                 template_id=data.get('template_id'),
+                keywords=keywords,
             )
         except (TypeError, ValueError) as exc:
             raise ServiceException(message='报告周期格式无效') from exc
