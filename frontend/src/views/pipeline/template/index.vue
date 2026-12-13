@@ -356,6 +356,15 @@ onMounted(() => { loadTemplates(); loadModels() })
  box-shadow: 0 0 0 1px var(--el-color-primary) inset;
 }
 .is-personal > .template-categories { flex-shrink: 0; padding: 0 20px 12px; border-bottom: 1px solid var(--ps-line); }
+.is-personal > .template-categories :deep(.el-segmented) {
+ --el-segmented-bg-color: transparent;
+ --el-segmented-item-selected-bg-color: var(--ps-blue-soft, #e8f1fa);
+ --el-segmented-item-selected-color: var(--ps-blue, #1f64a6);
+ padding: 0; min-height: 30px;
+}
+.is-personal > .template-categories :deep(.el-segmented__item) { font-size: 13px; }
+.is-personal > .template-categories :deep(.el-segmented__item:not(.is-selected)) { color: var(--ps-muted, #526277); }
+.is-personal > .template-categories :deep(.el-segmented__item.is-selected) .template-category-icon { color: inherit; }
 .is-personal > .template-results { flex: 1 1 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 20px; }
 .is-personal .template-grid { display: block; }
 .is-personal .template-card {
