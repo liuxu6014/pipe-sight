@@ -136,9 +136,9 @@ class ContentProcessingService:
             if not content.strip():
                 record['_processing_error_code'] = 'processing_input_missing'
                 continue
+            # 超长正文截断到上下文预算内再送模型，避免整条被拒后反复重试丢弃；原文保持不变。
             if len(content) + len(title) > MAX_INPUT_CHARS:
-                record['_processing_error_code'] = 'processing_input_limit'
-                continue
+                content = content[: max(1, MAX_INPUT_CHARS - len(title))]
             items.append({'id': str(index), 'title': title, 'content': content})
             item_meta.append((index, title, content))
 

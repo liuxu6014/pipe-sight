@@ -23,6 +23,10 @@ MAX_RESPONSE_BYTES = 256 * 1024
 MAX_CALL_TIMEOUT_SECONDS = 180
 # 每批翻译篇数：每篇 ≤ MAX_INPUT_CHARS=20000，4 篇最多 80K 字符，低于 context_chars=100000。
 TRANSLATION_BATCH_SIZE = 4
+# 单次翻译的输入字符预算：超长文本整篇送翻会让长输出超过调用超时（网关生成慢），
+# 因此超长文本跳过翻译保留原文，且按字符预算分批，避免单批过慢拖累整个消费端。
+TRANSLATION_MAX_TEXT_CHARS = 3000
+TRANSLATION_BATCH_CHARS = 4500
 _paper_translation_locks = WeakValueDictionary()
 MODEL_PARAMETER_KEYS = frozenset(
     {
@@ -297,10 +301,26 @@ class CollectionTranslationService:
             # Do not rewrite Chinese originals merely because they contain an English acronym.
             if not _has_english_text(original):
                 continue
+            if len(original) > TRANSLATION_MAX_TEXT_CHARS:
+                # 超长正文不送翻，保留原文，避免单次翻译超时。
+                continue
             pending.append((index, original))
         source_id = (source_snapshot.get('source') or {}).get('id')
-        for start in range(0, len(pending), TRANSLATION_BATCH_SIZE):
-            chunk = pending[start : start + TRANSLATION_BATCH_SIZE]
+        chunks: list[list[tuple[int, str]]] = []
+        current: list[tuple[int, str]] = []
+        current_chars = 0
+        for item in pending:
+            if current and (
+                len(current) >= TRANSLATION_BATCH_SIZE or current_chars + len(item[1]) > TRANSLATION_BATCH_CHARS
+            ):
+                chunks.append(current)
+                current = []
+                current_chars = 0
+            current.append(item)
+            current_chars += len(item[1])
+        if current:
+            chunks.append(current)
+        for chunk in chunks:
             originals = [original for _, original in chunk]
             identity = json.dumps(
                 {'source_id': source_id, 'model': frozen, 'field': field, 'texts': originals},
