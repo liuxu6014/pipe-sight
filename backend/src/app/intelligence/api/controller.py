@@ -172,7 +172,7 @@ async def search_pipeline_intelligence(  # noqa: PLR0913
     source: Annotated[str, Query()] = 'all',
     date_range: Annotated[str, Query(alias='dateRange')] = 'all',
     directions: Annotated[str | None, Query(max_length=500)] = None,
-    page_num: Annotated[int, Query(alias='pageNum', ge=1, le=100)] = 1,
+    page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
     page_size: Annotated[int, Query(alias='pageSize', ge=1, le=100)] = 20,
     cursor: Annotated[str | None, Query(alias='cursor', max_length=500)] = None,
 ) -> Response:

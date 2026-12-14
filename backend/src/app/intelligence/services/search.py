@@ -21,7 +21,6 @@ SEARCH_CURSOR_VERSION = 3
 class IntelligenceSearchService:
     """在数据库侧按权限检索公开情报和用户自己的内部资料。"""
 
-    _max_page_num = 100
     _content_types = frozenset({'all', 'news', 'website', 'wechat', 'paper', 'document', 'report', 'evidence'})
     _sources = frozenset({'all', 'public', 'internal'})
     _date_ranges = frozenset({'all', 'week', 'year'})
@@ -271,7 +270,7 @@ class IntelligenceSearchService:
         page_size: int,
         date_formatter: Any,
         cursor: str | None = None,
-        max_page_num: int | None = 100,
+        max_page_num: int | None = None,
     ) -> dict[str, Any]:
         if content_type not in cls._content_types:
             raise ServiceException(message='不支持的搜索内容类型')

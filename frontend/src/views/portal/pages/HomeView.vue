@@ -23,7 +23,7 @@
       </ul>
       <PortalEmptyState v-else compact title="没有匹配结果" description="请缩短关键词或尝试其他技术名称。" />
       </div>
-      <div v-if="searchTotal > 0 && !searchRequest.loading.value && !searchRequest.loadError.value" class="ps-pagination" aria-label="首页搜索结果分页"><el-pagination v-model:current-page="searchPage" v-model:page-size="searchPageSize" :page-sizes="[10, 20, 50]" :total="Math.min(searchTotal, searchPageSize * 100)" :pager-count="5" layout="total, sizes, ->, prev, pager, next, jumper" background /></div>
+      <div v-if="searchTotal > 0 && !searchRequest.loading.value && !searchRequest.loadError.value" class="ps-pagination" aria-label="首页搜索结果分页"><el-pagination v-model:current-page="searchPage" v-model:page-size="searchPageSize" :page-sizes="[10, 20, 50]" :total="searchTotal" :pager-count="5" layout="total, sizes, ->, prev, pager, next, jumper" background /></div>
     </section>
 
     <section class="ps-home-statistics" aria-label="可访问数据统计" :aria-busy="overview.loading.value">
@@ -81,7 +81,7 @@ const papers = useListRequest(() => ({ category: 'paper', sortBy: 'publication',
 const searchRequest = useListRequest(() => ({ keyword: submittedKeyword.value, pageNum: searchPage.value, pageSize: searchPageSize.value, type: 'all', source: 'all', dateRange: 'all' }), params => params.keyword ? searchPipelineIntelligence(params) : Promise.resolve({ data: null }))
 const searchResults = computed(() => searchRequest.data.value?.rows || [])
 const searchTotal = computed(() => Number(searchRequest.data.value?.total || 0))
-watch(searchRequest.data, value => { if (value) searchPage.value = validPage(searchTotal.value, searchPageSize.value, searchPage.value, 100) })
+watch(searchRequest.data, value => { if (value) searchPage.value = validPage(searchTotal.value, searchPageSize.value, searchPage.value) })
 const metrics = computed(() => [
   { key: 'paperCount', label: '论文总数', unit: '篇', addedKey: 'todayPaperCount' },
   { key: 'newsCount', label: '新闻数量', unit: '篇', addedKey: 'todayNewsCount' },

@@ -13,14 +13,6 @@
     <SavedSearchBar v-if="!inDialog" kind="search" :query="query" @apply="applySavedSearch" />
     <el-alert v-if="legacySemanticNotice && !inDialog" title="当前提供关键词搜索" description="已保留原输入并移除无效的检索模式参数，下面展示真实关键词匹配结果；未执行语义检索。" type="info" show-icon closable @close="legacySemanticNotice = false" />
     <div v-if="!inDialog" class="ps-search-summary" role="status" aria-live="polite">{{ loading ? '正在搜索…' : loadError ? '搜索失败，请重新加载' : `找到 ${total} 条与“${queryKeyword || '全部内容'}”相关的结果 · 当前页 ${filteredResults.length} 条` }}<p>当前条件：{{ filterSummary }}</p><small v-if="draftKeyword !== queryKeyword">输入内容尚未搜索，请点击“搜索”或按回车。</small></div>
-    <el-alert
-      v-if="pageLimitExceeded"
-      title="结果较多，最多展示前 100 页，请增加关键词或筛选条件。"
-      type="warning"
-      :closable="false"
-      show-icon
-    />
-
     <div v-if="!inDialog || queryKeyword" class="ps-search-layout">
       <aside v-if="!inDialog" class="ps-filter-panel">
         <h3><Filter />筛选条件</h3>
@@ -53,7 +45,7 @@
             v-model:current-page="currentPage"
             v-model:page-size="pageSize"
             :page-sizes="[10, 20, 50]"
-            :total="Math.min(total, pageSize * maxPageNum)"
+            :total="total"
             :pager-count="5"
             :layout="inDialog ? 'prev, pager, next' : 'total, sizes, ->, prev, pager, next, jumper'"
             background
@@ -96,9 +88,8 @@ watch(() => route.query.mode, mode => {
 const portalStore = usePortalStore()
 const facets = props.inDialog ? null : useListRequest(() => ({}), getPipelineContentFilters)
 const directionOptions = computed(() => [...new Set([...(facets?.data.value?.categories || []), ...directions.value])])
-const maxPageNum = 100
 const defaults = { q: '', type: 'all', date: 'all', source: 'all', directions: [], page: 1, size: 10 }
-const query = props.inDialog ? reactive({ ...defaults, ...props.initialFilters }) : useListQuery(defaults, { maxPage: maxPageNum })
+const query = props.inDialog ? reactive({ ...defaults, ...props.initialFilters }) : useListQuery(defaults)
 function applySavedSearch(filters) { if (!applySavedSearchQuery(query, filters, 'search')) reload() }
 const { q: queryKeyword, type: activeType, date: dateRange, source, directions, page: currentPage, size: pageSize } = toRefs(query)
 const hasActiveFilters = computed(() => Boolean(queryKeyword.value || activeType.value !== 'all' || dateRange.value !== 'all' || source.value !== 'all' || directions.value.length))
@@ -109,7 +100,6 @@ let cursorContext = ''
 const tabs = [{ label: '全部', value: 'all' }, { label: '资讯', value: 'news' }, { label: '论文', value: 'paper' }, { label: '内部资料', value: 'document' }, { label: '我的报告', value: 'report' }]
 const total = computed(() => Number(data.value?.total || 0))
 const counts = computed(() => data.value?.counts || {})
-const pageLimitExceeded = computed(() => total.value > pageSize.value * maxPageNum)
 
 if (props.inDialog) {
   watch([queryKeyword, activeType, pageSize], () => { currentPage.value = 1 })
@@ -164,7 +154,7 @@ watch(data, value => {
   if (!value) return
   if (value.nextCursor) pageCursors[currentPage.value] = value.nextCursor
   else delete pageCursors[currentPage.value]
-  currentPage.value = validPage(total.value, pageSize.value, currentPage.value, maxPageNum)
+  currentPage.value = validPage(total.value, pageSize.value, currentPage.value)
 })
 const filterSummary = computed(() => [tabs.find(tab => tab.value === activeType.value)?.label, { all: '全部时间', week: '近一周', year: '近一年' }[dateRange.value], { all: '全部来源', public: '公开来源', internal: '内部资料' }[source.value], directions.value.join('、')].filter(Boolean).join(' / '))
 function countByType(type) { return counts.value[type] ?? 0 }
