@@ -94,10 +94,12 @@ STATS_LOG_INTERVAL_SECONDS = 30
 PROCESS_BATCH_SIZE = 3
 # 并发处理的 chunk 数：内容处理/翻译是网络 I/O 密集，并发可显著提升吞吐，
 # 避免串行等待单个 LLM 调用把整体吞吐钉死在「3 篇 / 一次调用时延」上。
-# 16 并发让 vLLM 网关的连续批处理更饱和，吞吐约翻倍；网关有连续批处理能力，不会排队超时。
-CONCURRENT_CHUNKS = 16
-# 每次 getmany 拉取的上限（跨分区合计）：配合 16 并发 × 3 篇/批，一次拉满一轮并发。
-PROCESS_POLL_BATCH = 48
+# 并发 24：预查重后约九成消息在 DB 层即跳过，只有少数 chunk 会调用 LLM，
+# 适当提高并发可覆盖更多需要 LLM 的 chunk。
+CONCURRENT_CHUNKS = 24
+# 每次 getmany 拉取的上限：一轮里只有约 10% 是真正需要 LLM 的新文章，
+# 拉大单轮批量可让大量查重命中的消息随少数 LLM chunk 一同快速推进，显著提升积压消化速度。
+PROCESS_POLL_BATCH = 240
 # 处理失败（摘要/实体校验不合格、模型调用失败等）的最大重试次数：模型输出有随机性，
 # 重试往往能拿到合格结果；超过该次数仍不合格则丢弃该条（提交 offset），避免卡死分区。
 MAX_PROCESS_RETRIES = 3
