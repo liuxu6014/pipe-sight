@@ -1,6 +1,7 @@
 """统一图片/导出资源；持久化队列与独立重试，不另建导出表。"""
 
 import asyncio
+import re
 from copy import deepcopy
 from typing import Any
 from types import SimpleNamespace
@@ -106,25 +107,55 @@ class ResearchReportExportService:
         rows = await ResearchDao.list_assets(db, report_id, 'export')
         return {'rows': [cls._record_dict(row) for row in rows], 'total': len(rows)}
 
-    @staticmethod
-    def _content_sections(content: str) -> 'list[tuple[str, str]]':
-        """从正文拆出（章节标题, 正文），排除参考资料。"""
+    _BOLD_HEADING_RE = re.compile(r'^\*\*(.+?)\*\*$')
+    _MARKDOWN_HEADING_RE = re.compile(r'^#{2,3}\s+(.+?)\s*#*$')
+
+    @classmethod
+    def _heading_title(cls, block: str) -> str | None:
+        stripped = block.strip()
+        if not stripped or stripped.startswith('!['):
+            return None
+        for pattern in (cls._BOLD_HEADING_RE, cls._MARKDOWN_HEADING_RE):
+            match = pattern.match(stripped)
+            if match:
+                title = match.group(1).strip()
+                return title if title and len(title) <= 60 else None  # noqa: PLR2004
+        return None
+
+    @classmethod
+    def _sections_with_ranges(cls, blocks: 'list[str]') -> 'list[tuple[str, int, int]]':
+        headings = [
+            (index, title)
+            for index, block in enumerate(blocks)
+            if (title := cls._heading_title(block)) is not None
+        ]
         sections = []
-        current_title = ''
-        current_lines: list[str] = []
-        for block in content.split('\n\n'):
-            stripped = block.strip()
-            if stripped.startswith('**') and stripped.endswith('**') and len(stripped) <= 60:
-                if current_title and '参考' not in current_title and current_lines:
-                    sections.append((current_title, '\n'.join(current_lines)))
-                current_title = stripped.strip('*').strip()
-                current_lines = []
-            elif current_title:
-                if stripped.startswith('!['):
-                    continue
-                current_lines.append(stripped)
-        if current_title and '参考' not in current_title and current_lines:
-            sections.append((current_title, '\n'.join(current_lines)))
+        for position, (index, title) in enumerate(headings):
+            end = headings[position + 1][0] if position + 1 < len(headings) else len(blocks)
+            if '参考' in title:
+                continue
+            body = [
+                block.strip()
+                for block in blocks[index + 1 : end]
+                if block.strip() and not block.strip().startswith('![')
+            ]
+            if body:
+                sections.append((title, index, end))
+        return sections
+
+    @classmethod
+    def _content_sections(cls, content: str) -> 'list[tuple[str, str]]':
+        """从正文拆出（章节标题, 正文），排除参考资料；兼容 **标题** 与 Markdown ## 标题。"""
+        blocks = str(content or '').split('\n\n')
+        sections = []
+        for title, start, end in cls._sections_with_ranges(blocks):
+            lines = [
+                block.strip()
+                for block in blocks[start + 1 : end]
+                if block.strip() and not block.strip().startswith('![')
+            ]
+            if lines:
+                sections.append((title, '\n'.join(lines)))
         return sections
 
     IMAGE_REALISTIC_STYLE = (
@@ -294,23 +325,23 @@ class ResearchReportExportService:
             caption = {'concept': '概念图', 'mindmap': '思维导图'}.get(kind, '配图')
         marker = f'![{caption}]({marker_id})'
         blocks = content.split('\n\n')
-        headings = [
-            index for index, block in enumerate(blocks)
-            if block.lstrip().startswith('**') or block.lstrip().startswith('### ')
-        ]
-        boundaries = headings + [len(blocks)]
-        sections = list(zip(boundaries, boundaries[1:])) or [(0, len(blocks))]
-        usable = [item for item in sections if not blocks[item[0]].lstrip().startswith('**参考')] or sections
+        ranges = cls._sections_with_ranges(blocks)
+        usable = [(start, end) for _, start, end in ranges] or [(0, len(blocks))]
         if kind == 'mindmap':
             target = usable[-1]
         elif kind == 'concept':
             target = usable[min(1, len(usable) - 1)]
         else:
-            try:
-                position = max(0, int(str((row.config_snapshot or {}).get('section_index') or 0)))
-            except ValueError:
-                position = 0
-            target = usable[position % len(usable)]
+            target = None
+            section_title = str((row.config_snapshot or {}).get('section_title') or '').strip()
+            if section_title:
+                target = next(((start, end) for title, start, end in ranges if title == section_title), None)
+            if target is None:
+                try:
+                    position = max(0, int(str((row.config_snapshot or {}).get('section_index') or 0)))
+                except ValueError:
+                    position = 0
+                target = usable[position % len(usable)]
         insert_at = target[1]
         if insert_at <= target[0]:
             insert_at = target[0] + 1

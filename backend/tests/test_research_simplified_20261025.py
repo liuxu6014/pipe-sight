@@ -706,6 +706,17 @@ async def test_image_queue_generates_one_image_for_every_report_section(env, db,
     assert [row.position for row in rows] == ['1', '2']
 
 
+def test_content_sections_support_bold_and_legacy_markdown_headings(env) -> None:
+    exports = importlib.import_module('app.research.services.exports')
+    content = (
+        '**报告标题**\n\n## 一、背景\n\n正文一。\n\n**二、目标**\n\n正文二。\n\n## 参考资料\n\n[1] 资料'
+    )
+    assert exports.ResearchReportExportService._content_sections(content) == [
+        ('一、背景', '正文一。'),
+        ('二、目标', '正文二。'),
+    ]
+
+
 @pytest.mark.asyncio
 async def test_asset_task_report_mismatch_is_rejected(env, db, monkeypatch) -> None:
     from sqlalchemy.exc import IntegrityError
