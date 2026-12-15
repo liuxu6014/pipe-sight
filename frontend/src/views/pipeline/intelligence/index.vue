@@ -38,8 +38,10 @@
             </div>
             <h2 class="item-title"><el-link underline="never" :href="$router.resolve({ path: '/pipeline/intelligence/detail', query: { id: row.id } }).href" class="title-button" @click.prevent="openDetail(row)">{{ row.title }}</el-link></h2>
             <p v-if="row.summary" class="row-summary">{{ row.summary }}</p>
-            <div v-if="row.tags?.length" class="item-tags"><el-tag v-for="tag in row.tags" :key="tag" effect="plain" size="small">{{ tag }}</el-tag></div>
-            <ContentEntities :entities="row.entities || []" compact />
+            <div v-if="row.tags?.length || row.entities?.length" class="item-tags-row">
+              <div v-if="row.tags?.length" class="item-tags"><el-tag v-for="tag in row.tags" :key="tag" effect="plain" size="small">{{ tag }}</el-tag></div>
+              <ContentEntities :entities="row.entities || []" compact />
+            </div>
           </li>
         </ul>
         <el-empty v-else-if="!loading" description="暂无匹配的情报" :image-size="80" />
@@ -126,8 +128,10 @@ onMounted(getList)
   font-size: 14px;
   line-height: 1.8;
 }
-.item-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.item-tags :deep(.el-tag) { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+.item-tags-row { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; margin-top: 10px; overflow-x: auto; scrollbar-width: thin; }
+.item-tags-row :deep(.ps-content-entities) { flex: 0 0 auto; margin: 0; }
+.item-tags { display: flex; flex: 0 0 auto; flex-wrap: nowrap; align-items: center; gap: 6px; }
+.item-tags :deep(.el-tag) { max-width: 100%; height: auto; white-space: nowrap; }
 .intelligence-list-card :deep(.pagination-container) { padding: 12px 20px; border-top: 1px solid var(--el-border-color-lighter); }
 .list-loading { padding: 32px 16px; color: var(--el-text-color-secondary); text-align: center; }
 .intelligence-load-error { margin-top: 12px; }
