@@ -134,15 +134,23 @@
         <ReportExportHistory v-else class="ps-inspector-content" subject="报告" :report-id="String(report.id)" :title="report.title" :read-only="Boolean(report.readOnly)" :refresh-key="exportRefreshKey" />
       </aside>
     </div>
-    <el-dialog v-model="rewriteVisible" title="局部改写 · 预览后替换" width="min(1000px, 94vw)" :close-on-click-modal="!rewriteBusy" :close-on-press-escape="!rewriteBusy" :show-close="!rewriteBusy">
+    <el-dialog v-model="rewriteVisible" title="局部改写 · 预览后替换" width="min(1000px, 94vw)" :close-on-click-modal="!rewriteBusy && !rewriteAdviceBusy" :close-on-press-escape="!rewriteBusy && !rewriteAdviceBusy" :show-close="!rewriteBusy && !rewriteAdviceBusy">
       <template v-if="rewriteDraft">
         <div class="ps-rewrite-controls">
           <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong><el-tag effect="plain" :type="rewriteScope === 'section' ? 'primary' : 'success'" size="small">{{ rewriteScope === 'section' ? '改写整章' : rewriteScope === 'paragraph' ? `重新生成该段（${rewriteDraft.original.length} 字）` : `改写选中片段（${rewriteDraft.original.length} 字）` }}</el-tag></div>
         </div>
-        <p class="ps-rewrite-note"><el-icon><InfoFilled /></el-icon>仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
+        <p class="ps-rewrite-note"><el-icon><InfoFilled /></el-icon>生成建议只给出修改方向，不会直接改写正文；确认方向后再生成改写稿，替换前可修改。请核对事实与引用。</p>
         <div class="ps-rewrite-direction">
           <label for="report-rewrite-instruction">改写要求</label>
-          <el-input id="report-rewrite-instruction" v-model="rewriteInstruction" type="textarea" :rows="2" resize="none" maxlength="2000" show-word-limit :disabled="rewriteBusy" placeholder="可选：输入改写方向或要求，例如“更简洁精炼”“突出工程应用价值”“语气更正式”“控制在 200 字以内”；不填则默认做实质性润色改写" />
+          <el-input id="report-rewrite-instruction" v-model="rewriteInstruction" type="textarea" :rows="2" resize="none" maxlength="2000" show-word-limit :disabled="rewriteBusy || rewriteAdviceBusy" placeholder="可选：输入你希望的修改方向，例如“更简洁精炼”“突出工程应用价值”“语气更正式”“控制在 200 字以内”" />
+        </div>
+        <div v-if="rewriteAdvice || rewriteAdviceBusy" class="ps-rewrite-advice">
+          <div class="ps-rewrite-advice-head">
+            <strong>修改建议</strong>
+            <span>模型给出的修改方向，不会直接改写正文；可编辑后用于生成改写稿</span>
+          </div>
+          <div v-if="rewriteAdviceBusy" class="ps-rewrite-advice-loading" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在分析原文并生成修改方向建议…</span></div>
+          <el-input v-else v-model="rewriteAdvice" type="textarea" :rows="4" resize="none" maxlength="4000" show-word-limit :disabled="rewriteBusy" aria-label="修改建议，可编辑" />
         </div>
         <div class="ps-rewrite-comparison">
           <section class="ps-rewrite-pane">
@@ -161,25 +169,25 @@
           </section>
           <section class="ps-rewrite-pane">
             <header class="ps-rewrite-pane-head">
-              <h3>改写建议<span class="ps-rewrite-pane-hint">可直接编辑</span></h3>
+              <h3>改写稿<span class="ps-rewrite-pane-hint">可直接编辑</span></h3>
               <div v-if="rewriteResult" class="ps-rewrite-pane-head-right">
                 <span>{{ rewriteResult.length }} 字</span>
               </div>
             </header>
             <div class="ps-rewrite-pane-body">
-              <el-input v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" :disabled="rewriteBusy" aria-label="改写建议，可直接输入" placeholder=" " />
+              <el-input v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" :disabled="rewriteBusy" aria-label="改写稿，可直接输入" placeholder=" " />
               <div v-if="!rewriteResult && !rewriteBusy" class="ps-rewrite-empty" aria-hidden="true">
                 <el-icon><MagicStick /></el-icon>
-                <strong>尚未生成改写建议</strong>
-                <span>点击底部「生成建议」自动生成，或直接点击此处输入、粘贴改写内容，确认后再替换原文。</span>
+                <strong>尚未生成改写稿</strong>
+                <span>先点击「生成建议」查看修改方向，再点击「生成改写稿」；也可直接点击此处输入、粘贴改写内容。</span>
               </div>
-              <div v-if="rewriteBusy" class="ps-rewrite-overlay" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，完成后替换此处内容…</span></div>
+              <div v-if="rewriteBusy" class="ps-rewrite-overlay" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成改写稿，完成后显示在此处…</span></div>
             </div>
           </section>
         </div>
         <el-alert v-if="rewriteError" :title="rewriteError" type="error" :closable="false" show-icon />
       </template>
-      <template #footer><el-button :disabled="rewriteBusy" @click="rewriteVisible = false">取消</el-button><el-button :type="rewriteResult ? undefined : 'primary'" :loading="rewriteBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成' : '生成建议' }}</el-button><el-button type="primary" :disabled="rewriteBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
+      <template #footer><el-button :disabled="rewriteBusy || rewriteAdviceBusy" @click="rewriteVisible = false">取消</el-button><el-button :type="!rewriteAdvice && !rewriteResult ? 'primary' : undefined" :loading="rewriteAdviceBusy" :disabled="rewriteBusy" @click="generateRewriteAdvice">{{ rewriteAdvice ? '重新生成建议' : '生成建议' }}</el-button><el-button :type="rewriteAdvice && !rewriteResult ? 'primary' : undefined" :loading="rewriteBusy" :disabled="rewriteAdviceBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成改写稿' : '生成改写稿' }}</el-button><el-button type="primary" :disabled="rewriteBusy || rewriteAdviceBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
     </el-dialog>
     <el-dialog v-model="imagePromptVisible" title="重新生成配图" width="min(640px, 94vw)" :close-on-click-modal="!imagePromptBusy" :close-on-press-escape="!imagePromptBusy" :show-close="!imagePromptBusy">
       <p class="ps-image-prompt-note"><el-icon><InfoFilled /></el-icon>修改提示词后将按新提示词重新生成这张图片，并自动更新正文中的图片与图注。</p>
@@ -235,9 +243,11 @@ const inspectorVisible = ref(false)
 const highlightedCitation = ref('')
 const rewriteVisible = ref(false)
 const rewriteBusy = ref(false)
+const rewriteAdviceBusy = ref(false)
 const rewriteDraft = ref(null)
 const rewriteSelection = ref(null)
 const rewriteResult = ref('')
+const rewriteAdvice = ref('')
 const rewriteScope = ref('section')
 const rewriteInstruction = ref('')
 // 改写预览的原文：把末尾的引用脚注（[1] [标题](超长链接)）压成紧凑行，正文里的行内链接只留文字。
@@ -322,7 +332,7 @@ function captureRewriteSelection(section) {
   try { rewriteSelection.value = makeRewriteDraft(section, selection.toString()) } catch { /* 仅在点击改写时提示。 */ }
 }
 function openRewrite(section) {
-  if (!isEditing.value || isReadOnly.value || rewriteBusy.value) return
+  if (!isEditing.value || isReadOnly.value || rewriteBusy.value || rewriteAdviceBusy.value) return
   try {
     if (section && !String(section.content || '').trim()) throw new Error('该章节暂无正文，无法改写')
     let draft = section ? makeRewriteDraft(section, section.content) : rewriteSelection.value
@@ -338,12 +348,29 @@ function openRewrite(section) {
     if (!isBodyParagraph('', draft.sectionTitle)) throw new Error('参考资料不参与改写')
     rewriteDraft.value = { ...draft, reportId: String(report.value.id) }
     rewriteScope.value = scope
-    rewriteError.value = ''; rewriteResult.value = ''; rewriteInstruction.value = ''
+    rewriteError.value = ''; rewriteResult.value = ''; rewriteAdvice.value = ''; rewriteInstruction.value = ''
     rewriteVisible.value = true
   } catch (error) { ElMessage.warning(error.message) }
 }
+async function generateRewriteAdvice() {
+  if (!rewriteDraft.value || rewriteAdviceBusy.value || rewriteBusy.value || isReadOnly.value) return
+  const draft = rewriteDraft.value
+  const sequence = ++rewriteSequence
+  rewriteAdviceBusy.value = true; rewriteError.value = ''
+  try {
+    await ensureSaved()
+    if (String(report.value.id) !== draft.reportId || !sections.value.some(item => String(item.id) === draft.sectionId && item.content === draft.content)) throw new Error('原章节已修改，请重新选择后改写')
+    const response = await proposePipelineReportRewrite(draft.reportId, rewriteRequest(draft, report.value, 'polish', rewriteInstruction.value, { action: 'advice' }))
+    if (editorDisposed || sequence !== rewriteSequence || String(route.params.id) !== draft.reportId) return
+    if (response.data?.revision !== report.value.revision) throw new Error('报告已发生变化，请重新生成建议')
+    rewriteAdvice.value = response.data.text || ''
+    if (!rewriteAdvice.value) throw new Error('模型未返回可用的修改建议')
+  } catch (error) {
+    if (!editorDisposed && sequence === rewriteSequence) rewriteError.value = error?.msg || error?.message || '生成建议失败，请重试'
+  } finally { if (sequence === rewriteSequence) rewriteAdviceBusy.value = false }
+}
 async function generateRewrite() {
-  if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value) return
+  if (!rewriteDraft.value || rewriteBusy.value || rewriteAdviceBusy.value || isReadOnly.value) return
   const draft = rewriteDraft.value
   const sequence = ++rewriteSequence
   // 保留右侧已有内容（可能是手动输入），只在拿到新结果后再覆盖。
@@ -351,17 +378,17 @@ async function generateRewrite() {
   try {
     await ensureSaved()
     if (String(report.value.id) !== draft.reportId || !sections.value.some(item => String(item.id) === draft.sectionId && item.content === draft.content)) throw new Error('原章节已修改，请重新选择后改写')
-    const response = await proposePipelineReportRewrite(draft.reportId, rewriteRequest(draft, report.value, 'polish', rewriteInstruction.value))
+    const response = await proposePipelineReportRewrite(draft.reportId, rewriteRequest(draft, report.value, 'polish', rewriteInstruction.value, { action: 'rewrite', advice: rewriteAdvice.value }))
     if (editorDisposed || sequence !== rewriteSequence || String(route.params.id) !== draft.reportId) return
-    if (response.data?.revision !== report.value.revision) throw new Error('报告已发生变化，请重新生成建议')
+    if (response.data?.revision !== report.value.revision) throw new Error('报告已发生变化，请重新生成改写稿')
     rewriteResult.value = response.data.text || ''
-    if (!rewriteResult.value) throw new Error('模型未返回可用的改写建议')
+    if (!rewriteResult.value) throw new Error('模型未返回可用的改写稿')
   } catch (error) {
-    if (!editorDisposed && sequence === rewriteSequence) rewriteError.value = error?.msg || error?.message || '生成建议失败，请重试'
+    if (!editorDisposed && sequence === rewriteSequence) rewriteError.value = error?.msg || error?.message || '生成改写稿失败，请重试'
   } finally { if (sequence === rewriteSequence) rewriteBusy.value = false }
 }
 async function acceptRewrite() {
-  if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value) return
+  if (!rewriteDraft.value || rewriteBusy.value || rewriteAdviceBusy.value || isReadOnly.value) return
   try {
     if (String(report.value.id) !== rewriteDraft.value.reportId) throw new Error('报告已切换，建议未应用')
     applyRewriteDraft(sections.value, rewriteDraft.value, rewriteResult.value)
@@ -616,7 +643,7 @@ function buildRangeDraft(section, start, end) {
   return { sectionId: String(section.id), sectionTitle: section.title, content, original, start: s, end: e }
 }
 function openRangeRewrite(section, start, end) {
-  if (isReadOnly.value || rewriteBusy.value) return
+  if (isReadOnly.value || rewriteBusy.value || rewriteAdviceBusy.value) return
   try {
     if (!isBodyParagraph('', section.title)) throw new Error('参考资料不参与改写')
     const draft = buildRangeDraft(section, start, end)
@@ -624,6 +651,7 @@ function openRangeRewrite(section, start, end) {
     rewriteScope.value = 'paragraph'
     rewriteError.value = ''
     rewriteResult.value = ''
+    rewriteAdvice.value = ''
     rewriteInstruction.value = ''
     rewriteVisible.value = true
   } catch (error) {
@@ -1121,6 +1149,12 @@ onBeforeUnmount(() => {
 .ps-rewrite-direction > label { flex-shrink: 0; padding-top: 6px; color: var(--ps-ink-2, #4b5563); font-size: 13px; font-weight: 600; }
 .ps-rewrite-direction :deep(.el-textarea) { flex: 1; min-width: 0; }
 .ps-rewrite-direction :deep(.el-textarea__inner) { font-size: 13px; line-height: 1.6; }
+.ps-rewrite-advice { margin-bottom: 14px; border: 1px solid var(--ps-line); border-radius: 10px; background: #fffdf5; overflow: hidden; }
+.ps-rewrite-advice-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; padding: 8px 14px; border-bottom: 1px solid var(--ps-line-soft); background: #fff8e6; }
+.ps-rewrite-advice-head strong { font-size: 14px; }
+.ps-rewrite-advice-head span { color: var(--ps-muted); font-size: 12px; }
+.ps-rewrite-advice :deep(.el-textarea__inner) { border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 10px 14px; font-size: 13px; line-height: 1.7; }
+.ps-rewrite-advice-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 22px 14px; color: var(--ps-muted); font-size: 13px; }
 .ps-rewrite-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
 .ps-rewrite-pane { display: flex; flex-direction: column; min-width: 0; height: 420px; border: 1px solid var(--ps-line); border-radius: 10px; overflow: hidden; background: #fff; }
 .ps-rewrite-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--ps-line-soft); background: var(--ps-bg-soft, #f7fafc); }

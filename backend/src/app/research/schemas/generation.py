@@ -19,3 +19,5 @@ class ReportRewriteModel(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
     mode: Literal['polish', 'shorten', 'expand'] = 'polish'
     instruction: str | None = Field(default=None, max_length=2000)
+    action: Literal['advice', 'rewrite'] = 'rewrite'
+    advice: str | None = Field(default=None, max_length=4000)
