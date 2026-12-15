@@ -22,12 +22,13 @@ const hasEntities = computed(() => groups.value.some(group => group.values.lengt
 const visibleGroups = computed(() => groups.value.filter(group => group.values.length))
 </script>
 <style scoped>
-.ps-content-entities { margin: 18px 0; padding: 16px; border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-surface, #fff); }
+.ps-content-entities { min-width: 0; margin: 18px 0; padding: 16px; border: 1px solid var(--ps-line); border-radius: 10px; background: var(--ps-surface, #fff); }
 .entity-heading { margin-bottom: 14px; }
 .entity-heading h2 { margin: 0; font-size: 16px; }
-.entity-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.entity-tags :deep(.el-tag) { max-width: 100%; height: auto; min-height: 26px; padding: 3px 8px; line-height: 18px; white-space: normal; overflow-wrap: anywhere; }
-.entity-tags :deep(.el-tag__content) { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: normal; }
+.entity-tags { display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.entity-tags :deep(.el-tag) { flex: 0 0 auto; max-width: 100%; height: auto; min-height: 26px; padding: 3px 8px; line-height: 18px; white-space: nowrap; }
+.entity-tags :deep(.el-tag__content) { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+.entity-tags :deep(.ps-category-badge) { flex: 0 0 auto; white-space: nowrap; }
 .entity-icon { flex: 0 0 12px; width: 12px; height: 12px; font-size: 12px; }
 .entity-value { min-width: 0; overflow-wrap: anywhere; }
 .entity-tags .is-location { --el-tag-text-color: #7c3aed; --el-tag-bg-color: #f5f3ff; --el-tag-border-color: #ddd6fe; }
