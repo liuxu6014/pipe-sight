@@ -683,6 +683,30 @@ async def test_image_queue_and_export_download_permissions(env, db, monkeypatch)
 
 
 @pytest.mark.asyncio
+async def test_image_queue_generates_one_image_for_every_report_section(env, db, monkeypatch) -> None:
+    template, _ = seed(env, db, image=True)
+    template.image_config = {'enabled': True, 'count': 1, 'prompt': '真实管道示意图'}
+    db.s.commit()
+    monkeypatch.setattr(env.repo.ResearchDao, 'load_content', AsyncMock(return_value=None))
+    result = await queue(env, db)
+    job = await env.repo.ResearchDao.get_research_job(db, result['jobId'], 7)
+    report = await env.repo.ResearchDao.get_report(db, result['reportId'], 7)
+    report.content = (
+        '**需求边界**\n\n第一段内容AAA。\n\n**技术方案**\n\n第二段内容BBB。\n\n**参考资料**\n\n[1] 资料'
+    )
+    db.s.commit()
+    exports = importlib.import_module('app.research.services.exports')
+    await exports.ResearchReportExportService.queue_images(db, job, report)
+    await db.commit()
+    rows = await env.repo.ResearchDao.list_assets(db, report.id, 'image')
+    assert len(rows) == 2
+    assert [row.config_snapshot['section_index'] for row in rows] == [0, 1]
+    assert [row.config_snapshot['section_title'] for row in rows] == ['需求边界', '技术方案']
+    assert '第一段内容AAA' in rows[0].prompt and '第二段内容BBB' in rows[1].prompt
+    assert [row.position for row in rows] == ['1', '2']
+
+
+@pytest.mark.asyncio
 async def test_asset_task_report_mismatch_is_rejected(env, db, monkeypatch) -> None:
     from sqlalchemy.exc import IntegrityError
 

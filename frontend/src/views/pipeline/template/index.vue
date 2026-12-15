@@ -152,8 +152,8 @@
             <el-form-item label="启用模板"><el-switch v-model="form.isEnabled" aria-label="启用模板" /></el-form-item>
             <el-form-item v-if="form.purpose === 'research'" label="启用配图"><el-switch v-model="form.imageConfig.enabled" aria-label="启用配图" /></el-form-item>
           </div>
-          <el-form-item v-if="form.purpose === 'research' && form.imageConfig.enabled" label="配图数量">
-            <el-input-number v-model="form.imageConfig.count" :min="1" :max="10" />
+          <el-form-item v-if="form.purpose === 'research' && form.imageConfig.enabled" label="配图方式">
+            <span>每个正文章节自动生成并插入一张配图</span>
           </el-form-item>
           <el-form-item v-if="form.purpose === 'research' && form.imageConfig.enabled" label="图片生成提示词">
             <el-input v-model="form.imageConfig.prompt" type="textarea" :rows="3" placeholder="填写配图要展示的真实场景或内容；系统会统一按写实摄影风格生成，不生成卡通/动画插画" />

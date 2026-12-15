@@ -155,12 +155,21 @@ class ResearchReportExportService:
             raise ServiceException(message='配图数量须在 1 至 10 之间')
         text_model = job.config_snapshot.get('model')
         sections = cls._content_sections(str(report.content or ''))
-        for index in range(count):
-            section_title, section_text = sections[index % len(sections)] if sections else ('', '')
+        # 启用配图后每个正文章节各生成一张并插入该章节；识别不到章节标题时才按配置数量回退。
+        targets = (
+            [(index, title, text) for index, (title, text) in enumerate(sections)]
+            if sections
+            else [(index, '', '') for index in range(count)]
+        )
+        for position, (section_index, section_title, section_text) in enumerate(targets, start=1):
             excerpt = section_text[:400].strip()
             base_prompt = str(config.get('prompt') or report.title)
-            subject = f'{base_prompt}\n本节内容：{excerpt}' if excerpt else base_prompt
-            prompt = cls._realistic_image_prompt(subject)
+            subject_parts = [base_prompt]
+            if section_title:
+                subject_parts.append(f'本节标题：{section_title}')
+            if excerpt:
+                subject_parts.append(f'本节内容：{excerpt}')
+            prompt = cls._realistic_image_prompt('\n'.join(subject_parts))
             row = PipelineReportAsset(
                 report_id=report.id,
                 task_id=job.id,
@@ -173,11 +182,11 @@ class ResearchReportExportService:
                     'image_config': deepcopy(config),
                     'text_model': deepcopy(text_model) if text_model else None,
                     'title': report.title,
-                    'section_index': index % len(sections) if sections else 0,
+                    'section_index': section_index,
                     'section_title': section_title,
                     'section_excerpt': excerpt,
                 },
-                position=str(index + 1),
+                position=str(position),
                 status='queued',
                 created_at=utcnow(),
                 updated_at=utcnow(),
