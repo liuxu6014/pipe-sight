@@ -26,12 +26,30 @@ class IntelligenceSearchService:
     _date_ranges = frozenset({'all', 'week', 'year'})
 
     @staticmethod
-    def _search_rank(keyword: str | None, *values: Any) -> int:
-        term = (keyword or '').strip().casefold()
-        if not term:
+    def _keyword_list(keyword: str | list[str] | tuple[str, ...] | None) -> list[str]:
+        if isinstance(keyword, (list, tuple)):
+            terms = [str(term).strip() for term in keyword if str(term).strip()]
+        else:
+            term = (keyword or '').strip()
+            terms = [term] if term else []
+        return list(dict.fromkeys(terms))
+
+    @staticmethod
+    def _normalize_keywords(value: str | None) -> list[str]:
+        return [
+            term.strip()
+            for term in re.split(r'[,，]', value or '')
+            if term.strip()
+        ]
+
+    @classmethod
+    def _search_rank(cls, keyword: str | list[str] | None, *values: Any) -> int:
+        terms = [term.casefold() for term in cls._keyword_list(keyword)]
+        if not terms:
             return 0
         for index, value in enumerate(values):
-            if term in str(value or '').casefold():
+            folded = str(value or '').casefold()
+            if any(term in folded for term in terms):
                 return len(values) - index
         return 0
 
@@ -43,6 +61,7 @@ class IntelligenceSearchService:
         source: str,
         date_range: str,
         directions: list[str],
+        keywords: list[str] | None = None,
     ) -> str:
         context = {
             'version': SEARCH_CURSOR_VERSION,
@@ -53,6 +72,8 @@ class IntelligenceSearchService:
             'date_range': date_range,
             'directions': sorted(set(directions)),
         }
+        if keywords:
+            context['keywords'] = sorted(set(keywords))
         serialized = json.dumps(context, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
         return hashlib.sha256(serialized.encode('utf-8')).hexdigest()
 
@@ -115,16 +136,17 @@ class IntelligenceSearchService:
             parse_business_id(row['id']),
         )
 
-    @staticmethod
-    def _highlight_parts(text: str | None, keyword: str | None) -> list[dict[str, Any]]:
+    @classmethod
+    def _highlight_parts(cls, text: str | None, keyword: str | list[str] | None) -> list[dict[str, Any]]:
         """返回安全的文本片段，不返回可直接执行的 HTML。"""
         value = str(text or '')
-        term = (keyword or '').strip()
-        if not term:
+        terms = cls._keyword_list(keyword)
+        if not terms:
             return [{'text': value, 'match': False}] if value else []
+        pattern = '|'.join(re.escape(term) for term in sorted(terms, key=len, reverse=True))
         parts: list[dict[str, Any]] = []
         cursor = 0
-        for match in re.finditer(re.escape(term), value, flags=re.IGNORECASE):
+        for match in re.finditer(pattern, value, flags=re.IGNORECASE):
             if match.start() > cursor:
                 parts.append({'text': value[cursor : match.start()], 'match': False})
             parts.append({'text': match.group(0), 'match': True})
@@ -138,31 +160,34 @@ class IntelligenceSearchService:
         cls,
         summary: Any,
         fallback: Any,
-        keyword: str | None,
+        keyword: str | list[str] | None,
         *,
         max_length: int = 240,
     ) -> list[dict[str, Any]]:
         """截取命中上下文，避免用整段正文填满搜索结果。"""
         summary_text = str(summary or '')
         fallback_text = str(fallback or '')
-        term = (keyword or '').strip()
-        if term:
-            folded_term = term.casefold()
-            if folded_term in summary_text.casefold():
+        terms = cls._keyword_list(keyword)
+        matched_term: str | None = None
+        value = summary_text or fallback_text
+        if terms:
+            folded_summary = summary_text.casefold()
+            folded_fallback = fallback_text.casefold()
+            matched_term = next((term for term in terms if term.casefold() in folded_summary), None)
+            if matched_term:
                 value = summary_text
-            elif folded_term in fallback_text.casefold():
-                value = fallback_text
             else:
-                value = summary_text or fallback_text
-        else:
-            value = summary_text or fallback_text
+                matched_term = next((term for term in terms if term.casefold() in folded_fallback), None)
+                if matched_term:
+                    value = fallback_text
         if not value:
             return []
-        if len(value) <= max_length or not term:
+        if len(value) <= max_length or not matched_term:
             clipped = value[:max_length].rstrip() if len(value) > max_length else value
             return cls._highlight_parts(f'{clipped}…' if len(value) > max_length else clipped, keyword)
 
-        match = re.search(re.escape(term), value, flags=re.IGNORECASE)
+        pattern = '|'.join(re.escape(term) for term in sorted(terms, key=len, reverse=True))
+        match = re.search(pattern, value, flags=re.IGNORECASE)
         if not match:
             clipped = value[:max_length].rstrip()
             return cls._highlight_parts(f'{clipped}…', keyword)
@@ -271,6 +296,8 @@ class IntelligenceSearchService:
         date_formatter: Any,
         cursor: str | None = None,
         max_page_num: int | None = None,
+        keywords: str | None = None,
+        evidence_only: bool = False,
     ) -> dict[str, Any]:
         if content_type not in cls._content_types:
             raise ServiceException(message='不支持的搜索内容类型')
@@ -293,6 +320,13 @@ class IntelligenceSearchService:
         include_materials = include_internal and content_type in {'all', 'evidence', 'document'}
         include_reports = include_internal and content_type in {'all', 'report'}
         direction_terms = cls._normalize_directions(directions)
+        keyword_terms = cls._normalize_keywords(keywords)
+        match_keyword = keyword_terms or keyword
+        keyword_filter: dict[str, Any] = {
+            'keyword': keyword,
+            'keywords': keyword_terms,
+            **({'evidence_only': True} if evidence_only else {}),
+        }
         cursor_context = cls._cursor_context(
             user_id,
             keyword,
@@ -300,6 +334,7 @@ class IntelligenceSearchService:
             source,
             date_range,
             direction_terms,
+            keyword_terms,
         )
         search_after = cls._decode_cursor(cursor, expected_context=cursor_context)
         candidate_limit = page_size + 1 if search_after is not None else page_num * page_size
@@ -313,7 +348,7 @@ class IntelligenceSearchService:
                 db,
                 ranked=True,
                 **article_filters,
-                keyword=keyword,
+                **keyword_filter,
                 published_from=date_from,
                 published_to=date_to,
                 directions=direction_terms,
@@ -327,7 +362,7 @@ class IntelligenceSearchService:
                         IntelligenceCatalogService.article_dict(item, date_formatter=date_formatter),
                         'article',
                     ),
-                    keyword=keyword,
+                    keyword=match_keyword,
                     values=(item.title, item.content_zh, item.content, item.author),
                     cursor_date=getattr(item, '_search_cursor_date', item.published_at),
                     sql_rank=getattr(item, '_search_rank', None),
@@ -339,7 +374,7 @@ class IntelligenceSearchService:
             papers = await PipelineDao.list_papers(
                 db,
                 ranked=True,
-                keyword=keyword,
+                **keyword_filter,
                 published_from=date_from,
                 published_to=date_to,
                 directions=direction_terms,
@@ -353,7 +388,7 @@ class IntelligenceSearchService:
                         IntelligenceCatalogService.paper_dict(item, date_formatter=date_formatter),
                         'paper',
                     ),
-                    keyword=keyword,
+                    keyword=match_keyword,
                     values=(item.title, item.title_zh, item.abstract_zh, item.abstract, item.authors),
                     sql_rank=getattr(item, '_search_rank', None),
                     cursor_date=getattr(item, '_search_cursor_date', None)
@@ -369,7 +404,7 @@ class IntelligenceSearchService:
                 db,
                 user_id,
                 ranked=True,
-                keyword=keyword,
+                **keyword_filter,
                 updated_from=date_from,
                 updated_to=date_to,
                 directions=direction_terms,
@@ -380,7 +415,7 @@ class IntelligenceSearchService:
             rows.extend(
                 cls._decorate_row(
                     cls._material_row(item, date_formatter),
-                    keyword=keyword,
+                    keyword=match_keyword,
                     values=(item.name, item.edited_text if item.edited_text is not None else item.extracted_text),
                     cursor_date=getattr(item, '_search_cursor_date', item.updated_at),
                     sql_rank=getattr(item, '_search_rank', None),
@@ -393,7 +428,7 @@ class IntelligenceSearchService:
                 db,
                 user_id,
                 ranked=True,
-                keyword=keyword,
+                **keyword_filter,
                 updated_from=date_from,
                 updated_to=date_to,
                 directions=direction_terms,
@@ -404,7 +439,7 @@ class IntelligenceSearchService:
             rows.extend(
                 cls._decorate_row(
                     cls._report_row(item, date_formatter),
-                    keyword=keyword,
+                    keyword=match_keyword,
                     values=(item.title, item.content),
                     cursor_date=getattr(item, '_search_cursor_date', item.updated_at),
                     sql_rank=getattr(item, '_search_rank', None),
@@ -416,14 +451,14 @@ class IntelligenceSearchService:
             counts['news'] = await PipelineDao.count_articles(
                 db,
                 **article_filters,
-                keyword=keyword,
+                **keyword_filter,
                 published_from=date_from,
                 published_to=date_to,
                 directions=direction_terms,
             )
             counts['paper'] = await PipelineDao.count_papers(
                 db,
-                keyword=keyword,
+                **keyword_filter,
                 published_from=date_from,
                 published_to=date_to,
                 directions=direction_terms,
@@ -432,7 +467,7 @@ class IntelligenceSearchService:
             counts['document'] = await PipelineDao.count_search_materials(
                 db,
                 user_id,
-                keyword=keyword,
+                **keyword_filter,
                 updated_from=date_from,
                 updated_to=date_to,
                 directions=direction_terms,
@@ -441,7 +476,7 @@ class IntelligenceSearchService:
             counts['report'] = await PipelineDao.count_search_reports(
                 db,
                 user_id,
-                keyword=keyword,
+                **keyword_filter,
                 updated_from=date_from,
                 updated_to=date_to,
                 directions=direction_terms,
@@ -455,9 +490,9 @@ class IntelligenceSearchService:
         counts['all'] = sum(counts.values())
 
         for row in rows:
-            row['title_parts'] = cls._highlight_parts(row.get('title'), keyword)
+            row['title_parts'] = cls._highlight_parts(row.get('title'), match_keyword)
             summary, fallback = row.pop('_snippet_text', (row.get('summary'), None))
-            row['summary_parts'] = cls._snippet_parts(summary, fallback, keyword)
+            row['summary_parts'] = cls._snippet_parts(summary, fallback, match_keyword)
         rows.sort(key=lambda row: cls._sort_key(row, keyword), reverse=True)
         start = 0 if search_after is not None else (page_num - 1) * page_size
         page_rows = rows[start : start + page_size]

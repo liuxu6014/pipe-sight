@@ -13,6 +13,8 @@ from app.library.models.materials import PipelineMaterial
 from app.research.models.research_models import PipelineReport
 
 SearchCursor = tuple[int, datetime, str, int]
+# 短于该长度的关键词只匹配标题/作者等短列（中文短词在长正文列 trigram 选择性差）。
+_MIN_FULLTEXT_KEYWORD_LENGTH = 3
 
 
 def _contains(value: str) -> str:
@@ -25,6 +27,17 @@ def _category_identity(value: Any) -> int | None:
         return parse_business_id(value)
     except ValueError:
         return None
+
+
+def _keyword_terms(filters: dict[str, Any]) -> list[str]:
+    """Single keyword or multi-keyword list; multiple terms match any (OR)."""
+    raw = filters.get('keywords')
+    if isinstance(raw, (list, tuple)):
+        terms = [str(term).strip() for term in raw if str(term).strip()]
+        if terms:
+            return terms
+    keyword = (filters.get('keyword') or '').strip()
+    return [keyword] if keyword else []
 
 
 class ContentDao:
@@ -126,18 +139,31 @@ class ContentDao:
         else:
             values = (model.title, model.content)
             date = model.updated_at
-        keyword = (filters.get('keyword') or '').strip()
-        if keyword:
-            search_values = values
-            # 短关键词(≤2字，中文常见)只匹配标题/作者等短列：短词在长正文列中频率高、
-            # trigram 选择性差，全列检索会退化为全表扫描（数秒）。≥3 字时 trigram 已足够选择性，走全文。
-            if len(keyword) < 3 and is_public:
-                search_values = (
-                    (model.title, model.author)
-                    if is_article
-                    else (model.title, model.title_zh, model.authors)
+        terms = _keyword_terms(filters)
+        if terms:
+            clauses = []
+            for term in terms:
+                search_values = values
+                # 短关键词(≤2字，中文常见)只匹配标题/作者等短列：短词在长正文列中频率高、
+                # trigram 选择性差，全列检索会退化为全表扫描（数秒）。≥3 字时 trigram 已足够选择性，走全文。
+                if len(term) < _MIN_FULLTEXT_KEYWORD_LENGTH and is_public:
+                    search_values = (
+                        (model.title, model.author)
+                        if is_article
+                        else (model.title, model.title_zh, model.authors)
+                    )
+                clauses.append(or_(*(value.ilike(_contains(term), escape='\\') for value in search_values)))
+            statement = statement.where(or_(*clauses))
+        if filters.get('evidence_only'):
+            # 科研选材只接受有可用证据正文的记录：资讯需正文，论文需原始摘要。
+            if is_article:
+                statement = statement.where(
+                    or_(func.coalesce(model.content_zh, '') != '', func.coalesce(model.content, '') != '')
                 )
-            statement = statement.where(or_(*(value.ilike(_contains(keyword), escape='\\') for value in search_values)))
+            elif is_paper:
+                statement = statement.where(
+                    or_(func.coalesce(model.abstract_zh, '') != '', func.coalesce(model.abstract, '') != '')
+                )
         category_id = filters.get('category_id')
         if category_id is not None and is_public:
             identity = _category_identity(category_id)
@@ -204,16 +230,17 @@ class ContentDao:
     @classmethod
     async def _list(cls, db: Any, model: Any, **filters: Any) -> list[Any]:
         statement, date, values = cls.query(model, **filters)
-        keyword = (filters.get('keyword') or '').strip()
+        terms = _keyword_terms(filters)
         rank = (
             case(
                 *[
-                    (value.ilike(_contains(keyword), escape='\\'), len(values) - index)
+                    (value.ilike(_contains(term), escape='\\'), len(values) - index)
+                    for term in terms
                     for index, value in enumerate(values)
                 ],
                 else_=0,
             )
-            if keyword and (filters.get('ranked', False) or filters.get('search_after') is not None)
+            if terms and (filters.get('ranked', False) or filters.get('search_after') is not None)
             else 0
         )
         # A cursor must use the same score/date/type/id ordering as the merged service.

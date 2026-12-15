@@ -44,8 +44,8 @@ export function researchEvidenceRow(detail, kind, { catalog = false } = {}) {
     else if (!String(detail.editedText ?? detail.edited_text ?? detail.extractedText ?? detail.extracted_text ?? detail.parsedText ?? detail.content ?? detail.summary ?? '').trim()) reason = '没有可用的解析正文或摘要'
   } else {
     if (detail.allowAiUse === false || detail.allow_ai_use === false) reason = '未允许用于 AI'
-    else if (paper && !String(detail.abstractZh || detail.abstract_zh || detail.abstract || detail.summary || '').trim()) reason = '论文未提供可用摘要；全文链接不能替代证据正文'
-    else if (!paper && !String(detail.contentZh || detail.content_zh || detail.content || detail.summary || '').trim()) reason = '资讯没有可用正文或摘要'
+    else if (paper && !String(detail.abstractZh || detail.abstract_zh || detail.abstract || '').trim()) reason = '论文未提供可用摘要；全文链接不能替代证据正文'
+    else if (!paper && !String(detail.contentZh || detail.content_zh || detail.content || '').trim()) reason = '资讯没有可用正文或摘要'
   }
   return {
     id: String(detail.id), title: detail.name || detail.title || '题名未提供',

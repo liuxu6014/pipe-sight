@@ -113,6 +113,7 @@ async def test_research_material_endpoint_passes_authenticated_scope_and_paginat
         'page_num': 101,
         'page_size': 20,
         'max_page_num': None,
+        'evidence_only': True,
     }
 
 

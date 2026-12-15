@@ -111,16 +111,19 @@ async def search_research_materials(
     query_db: Annotated[AsyncSession, DBSessionDependency()],
     current_user: Annotated[CurrentUserModel, CurrentUserDependency()],
     keyword: Annotated[str | None, Query(max_length=200)] = None,
+    keywords: Annotated[str | None, Query(max_length=5000)] = None,
     content_type: Annotated[Literal['all', 'news', 'wechat', 'paper', 'document'], Query(alias='type')] = 'all',
     page_num: Annotated[int, Query(alias='pageNum', ge=1)] = 1,
     page_size: Annotated[int, Query(alias='pageSize', ge=10, le=50)] = 10,
 ) -> Response:
     if page_size not in {10, 20, 50}:
         raise HTTPException(status_code=422, detail='每页条数须为10、20或50')
+    filters = {'keywords': keywords} if keywords else {}
     data = await IntelligenceApplicationService.search_intelligence(
         query_db,
         user_id=current_user.user.user_id,
         keyword=keyword,
+        **filters,
         content_type={'all': 'evidence', 'news': 'website'}.get(content_type, content_type),
         source='internal'
         if content_type == 'document'
@@ -132,6 +135,7 @@ async def search_research_materials(
         page_num=page_num,
         page_size=page_size,
         max_page_num=None,
+        evidence_only=True,
     )
     return ResponseUtil.success(data=data)
 

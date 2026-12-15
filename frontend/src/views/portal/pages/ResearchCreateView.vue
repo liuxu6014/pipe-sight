@@ -38,9 +38,9 @@
             <div v-if="projectKeywords.length" class="ps-material-keywords" role="group" aria-label="项目关键词">
               <span>项目关键词</span>
               <el-button v-for="keyword in projectKeywords" :key="keyword" size="small" plain
-                :type="materialKeyword.trim() === keyword ? 'primary' : 'default'"
-                :aria-pressed="materialKeyword.trim() === keyword" :disabled="submitting"
-                @click="materialKeyword = materialKeyword.trim() === keyword ? '' : keyword">{{ keyword }}</el-button>
+                :type="!materialKeyword.trim() && materialKeywords.includes(keyword) ? 'primary' : 'default'"
+                :aria-pressed="!materialKeyword.trim() && materialKeywords.includes(keyword)" :disabled="submitting"
+                @click="toggleMaterialKeyword(keyword)">{{ keyword }}</el-button>
             </div>
             <div class="ps-tabs-line ps-segmented-row"><el-segmented v-model="materialTab" :options="materialTabs" aria-label="资料类型"  /></div>
             <div class="ps-research-material-scroll" tabindex="0" aria-label="研究资料滚动区">
@@ -183,6 +183,7 @@ watch(activeStep, async () => {
 })
 const materialTab = ref('全部')
 const materialKeyword = ref('')
+const materialKeywords = ref([])
 const materialTabs = ['全部', '新闻资讯', '公众号', '论文', '内部资料']
 const submitting = ref(false)
 const requestId = ref('')
@@ -207,7 +208,7 @@ const reportTypes = [
 ]
 const form = reactive({ reportType: 'research-demand', template: String(draftQuery.value.template || ''), version: '', language: 'zh', length: 'standard', project: '', projectDescription: '', period: [], keywords: [], templatePrompt: '', requirements: '', diagram: false, publicSupplement: false, citationCheck: true })
 const projectKeywords = computed(() => [...new Set(form.keywords.map(keyword => String(keyword ?? '').trim()).filter(Boolean))])
-let suggestedMaterialKeyword = ''
+watch(projectKeywords, keywords => { materialKeywords.value = [...keywords] }, { immediate: true })
 watch(() => draftQuery.value.template, value => {
   if (value === undefined) return
   form.template = String(value)
@@ -224,11 +225,15 @@ const materialError = ref('')
 let materialRequest = 0
 let materialStopped = false
 onBeforeUnmount(() => { materialStopped = true; materialRequest += 1 })
-const materialQuery = computed(() => JSON.stringify({
-  keyword: materialKeyword.value.trim(),
-  type: ({ '全部': 'all', '新闻资讯': 'news', '公众号': 'wechat', '论文': 'paper', '内部资料': 'document' })[materialTab.value],
-  pageSize: materialPageSize.value
-}))
+const materialQuery = computed(() => {
+  const manual = materialKeyword.value.trim()
+  return JSON.stringify({
+    keyword: manual,
+    keywords: manual ? '' : materialKeywords.value.join(','),
+    type: ({ '全部': 'all', '新闻资讯': 'news', '公众号': 'wechat', '论文': 'paper', '内部资料': 'document' })[materialTab.value],
+    pageSize: materialPageSize.value
+  })
+})
 watch(materialQuery, () => { materialPage.value = 1 }, { flush: 'sync' })
 watch([materialQuery, materialPage, () => portalStore.workspaceEpoch], () => { void loadMaterials() }, { immediate: true })
 async function loadMaterials() {
@@ -415,6 +420,17 @@ function toggleMaterial(id, checked) {
   id = displayId(id)
   selectedIds.value = checked ? [...new Set([...selectedIds.value, id])] : selectedIds.value.filter(item => item !== id)
 }
+function toggleMaterialKeyword(keyword) {
+  if (submitting.value) return
+  if (materialKeyword.value.trim()) {
+    materialKeyword.value = ''
+    materialKeywords.value = [keyword]
+    return
+  }
+  materialKeywords.value = materialKeywords.value.includes(keyword)
+    ? materialKeywords.value.filter(item => item !== keyword)
+    : [...materialKeywords.value, keyword]
+}
 function removeOutline(id) { if (outline.value.length > 1) outline.value = outline.value.filter(item => item.id !== id) }
 function moveOutline(index, direction) {
   const target = index + direction
@@ -429,10 +445,7 @@ function nextStep() {
   if (activeStep.value === MATERIAL_STEP && (sourceTaskLoading.value || sourceTaskError.value || verifying.value || selectionProblems.value.length)) return ElMessage.warning('请完成全部选材核验，重试或明确移除不可用项后继续')
   if (activeStep.value === 0) {
     if (!form.project.trim()) return ElMessage.warning('请填写项目名称')
-    if (materialKeyword.value === suggestedMaterialKeyword) {
-      suggestedMaterialKeyword = projectKeywords.value[0] || ''
-      materialKeyword.value = suggestedMaterialKeyword
-    }
+    materialKeywords.value = [...projectKeywords.value]
   }
   advanceStep()
 }

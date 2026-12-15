@@ -743,7 +743,7 @@ test('research checks parsed material safety and explicit AI authorization; pape
   const docs = { '501': material('501'), '502': material('502', { parseStatus: 'parsing' }), '116': material('116', { scanStatus: 'quarantined' }), '117': material('117', { allowAiUse: false }) }
   const ctx = await mount('ResearchCreateView', { basket: [...Object.keys(docs).map(id => ({ id, type: 'material' })), { id: '118', type: 'paper' }, { id: '119', type: 'paper' }], api: {
     getPipelineKnowledgeDocument: async id => ({ data: docs[id] }),
-    getPipelineIntelligenceDetail: async id => ({ data: article(id, { category: 'paper', source_type: 'paper', open_access_status: 'restricted', summary: id === '119' ? '' : '可访问的论文摘要', content: '' }) })
+    getPipelineIntelligenceDetail: async id => ({ data: article(id, { category: 'paper', source_type: 'paper', open_access_status: 'restricted', abstract_zh: id === '118' ? '可访问的论文摘要' : '', summary: id === '119' ? 'AI概述不能替代论文摘要' : '', content: '' }) })
   } })
   try {
     await ctx.page.verifySelected()
@@ -868,7 +868,7 @@ test('digest queries the server by direction/keyword and actual page, then check
     '134': article('134', { publish_time: '' }),
     '135': article('135', { publish_time: '2026' }),
     '1201': article('1201', { publish_time: '2026-12-31', source_type: 'wechat' }),
-    '1202': article('1202', { publish_time: '2026-12-31', category: 'paper', summary: '论文摘要' })
+    '1202': article('1202', { publish_time: '2026-12-31', category: 'paper', abstract: '论文摘要' })
   }
   const result = await evidence.fetchDigestPage({ period: ['2026-12-31'], sources: ['新闻网站'], directions: ['检测技术'], keywords: ['关键词A', '关键词B'] }, {
     search: async params => { calls.push(params); return { data: { rows: Object.keys(details).map(id => ({ id })), total: 250 } } },
