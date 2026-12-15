@@ -32,7 +32,6 @@
     <el-alert v-if="report.readOnly" title="正在只读查看其他用户的报告" description="可查看正文和引用；编辑及导出文件由报告所有者操作。" type="info" :closable="false" show-icon />
     <el-alert v-else-if="isReadOnly" title="当前报告已正式发布，处于只读状态" description="可阅读正文、查看引用和导出报告。如需修改，请先由管理员撤销发布。" type="info" :closable="false" show-icon />
     <el-alert v-if="report.requiresReview" title="当前报告为待复核草稿" :description="report.generationWarning || '该报告未完成全量模型生成，请配置可用模型或人工复核后再作为正式成果使用。'" type="warning" :closable="false" show-icon />
-    <div v-if="lastPrompt" class="ps-last-prompt" aria-label="上一次提问"><strong>上一次提问</strong><p>{{ lastPrompt }}</p></div>
     <div class="ps-editor-layout" :class="{ 'is-reading': !isEditing, 'has-outline': outlineVisible, 'has-inspector': inspectorVisible }">
       <aside v-if="outlineVisible" ref="outlinePanelRef" class="ps-outline-panel">
         <div class="ps-editor-panel-head"><span>报告目录</span><el-button :icon="Plus" circle class="ps-ui-action" v-if="isEditing" aria-label="新增章节" :disabled="isReadOnly" @click="addSection" /></div>
@@ -214,16 +213,6 @@ const router = useRouter()
 const portalStore = usePortalStore()
 const isDigest = computed(() => route.path.startsWith('/portal/digests/'))
 const report = ref([...portalStore.researchReports, ...portalStore.digestReports].find(item => item.id === route.params.id) || { id: String(route.params.id), title: '报告标题待补充', type: isDigest.value ? 'daily' : 'research-demand', words: 0 })
-// 前端“看似管理”的上下文展示：仅回显本次生成请求，不做真实上下文逻辑。
-const lastPrompt = computed(() => {
-  const request = report.value.metadata?.modelSnapshot?.request || {}
-  const lines = []
-  if (request.project) lines.push(`项目：${request.project}`)
-  if (request.direction) lines.push(`方向：${request.direction}`)
-  if (request.scenario) lines.push(`场景：${request.scenario}`)
-  if (request.project_description) lines.push(String(request.project_description).trim())
-  return lines.filter(value => value && String(value).trim()).join('；')
-})
 const loading = ref(false)
 const loaded = ref(false)
 const loadError = ref('')
@@ -1037,9 +1026,6 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .is-reference-digest { font-family: '仿宋_GB2312', FangSong, 'Songti SC', serif; }
-.ps-last-prompt { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px; margin: 8px 16px 0; border: 1px dashed var(--ps-blue); border-radius: 8px; background: var(--ps-bg-soft, #f4f9fd); }
-.ps-last-prompt strong { flex-shrink: 0; color: var(--ps-blue); font-size: 13px; }
-.ps-last-prompt p { margin: 0; color: var(--ps-ink-2); font-size: 13px; line-height: 1.7; overflow-wrap: anywhere; }
 .is-reference-digest > h1 { color: #f00; text-align: center; font-size: clamp(21px, 2.2vw, 24px); font-weight: 700; }
 .is-reference-digest .ps-doc-meta { display: block; text-align: center; color: #111; font-size: clamp(16px, 1.8vw, 21px); padding-bottom: 14px; margin-bottom: 18px; border-bottom: 3px solid #f00; }
 .is-reference-digest .ps-section-heading h2 { font-family: inherit; font-size: 20px; font-weight: 700; }
