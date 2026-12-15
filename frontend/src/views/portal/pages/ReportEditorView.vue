@@ -59,7 +59,7 @@
                 <tbody><tr v-for="row in projectForm.budgetRows" :key="row[1]"><td v-for="(value, column) in row" :key="column">{{ value }}</td></tr></tbody>
               </table>
             </div>
-            <div class="ps-section-heading"><h2 v-stable-caret :contenteditable="isEditing && !isReadOnly" aria-label="编辑章节标题" @input="updateSectionTitle($event, section)" @compositionend="updateSectionTitle($event, section)">{{ referenceDigest && !isEditing ? `${digestCategoryNumber(index + 1)}、${section.title}` : section.title }}</h2><div v-if="isEditing" class="ps-section-actions"><el-button v-if="isBodyParagraph('', section.title)" plain size="small" :disabled="isReadOnly || rewriteBusy" @click.stop="openRewrite(section)">改写本章</el-button><el-button :icon="ArrowUp" circle class="ps-ui-action" title="章节上移" aria-label="章节上移" :disabled="isReadOnly || index <= 0" @click.stop="moveSection(-1, section.id)" /><el-button :icon="ArrowDown" circle class="ps-ui-action" title="章节下移" aria-label="章节下移" :disabled="isReadOnly || index >= sections.length - 1" @click.stop="moveSection(1, section.id)" /><el-button :icon="Delete" circle class="ps-ui-action" title="删除章节" aria-label="删除章节" :disabled="isReadOnly || sections.length <= 1" @click.stop="removeSection(section.id)" /></div></div>
+            <div class="ps-section-heading"><h2 v-stable-caret :contenteditable="isEditing && !isReadOnly" aria-label="编辑章节标题" @input="updateSectionTitle($event, section)" @compositionend="updateSectionTitle($event, section)">{{ referenceDigest && !isEditing ? `${digestCategoryNumber(index + 1)}、${section.title}` : section.title }}</h2><div v-if="isEditing" class="ps-section-actions"><el-button v-if="isBodyParagraph('', section.title)" plain size="small" :disabled="isReadOnly || rewriteBusy" @click.stop="openRewrite(section)">编辑</el-button><el-button :icon="ArrowUpBold" circle class="ps-ui-action" title="章节上移" aria-label="章节上移" :disabled="isReadOnly || index <= 0" @click.stop="moveSection(-1, section.id)" /><el-button :icon="ArrowDownBold" circle class="ps-ui-action" title="章节下移" aria-label="章节下移" :disabled="isReadOnly || index >= sections.length - 1" @click.stop="moveSection(1, section.id)" /><el-button :icon="DeleteFilled" circle class="ps-ui-action" title="删除章节" aria-label="删除章节" :disabled="isReadOnly || sections.length <= 1" @click.stop="removeSection(section.id)" /></div></div>
             <DigestSectionContent v-if="referenceDigest" :ref="el => setSectionBody(section.id, el?.$el)" v-model:content="section.content" :editable="isEditing && !isReadOnly" @update:content="section.words = section.content.length; wordCount = sections.reduce((sum, item) => sum + Number(item.words || 0), 0); markSaving()" />
             <div v-else-if="isEditing && !isReadOnly" key="editing" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body ps-report-section-editable" :aria-label="`${section.title}正文`">
               <template v-for="(block, blockIndex) in editSectionBlocks(section)" :key="blockIndex">
@@ -215,7 +215,7 @@ import { vEditableText, vStableCaret } from '@/utils/portal/stableCaret'
 import { citationSentenceBounds, citationSentenceRange } from '@/utils/portal/citationHighlight'
 import { makeRewriteDraft, applyRewriteDraft, rewriteRequest } from '@/utils/portal/reportRewrite'
 import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
-import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, Grid, InfoFilled, Link, Loading, MagicStick, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowDownBold, ArrowLeft, ArrowUpBold, CircleCheck, CollectionTag, DeleteFilled, Download, Grid, InfoFilled, Link, Loading, MagicStick, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
 import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, getPipelineResearchReportDiagram, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
@@ -337,7 +337,7 @@ function openRewrite(section) {
     if (!draft) {
       // 未选中正文时，自动改写当前章节整章。
       const current = sections.value.find(item => String(item.id) === String(currentSectionId.value)) || sections.value[0]
-      if (!current) throw new Error('请先选中一段正文，或使用章节旁的“改写本章”')
+      if (!current) throw new Error('请先选中一段正文，或使用章节旁的“编辑”')
       if (!String(current.content || '').trim()) throw new Error('当前章节暂无正文，无法改写')
       draft = makeRewriteDraft(current, current.content)
       scope = 'section'
