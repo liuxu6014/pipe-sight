@@ -72,8 +72,7 @@
                   </div>
                 </figure>
                 <div v-else class="ps-report-block-wrap">
-                  <div v-stable-caret :class="['ps-report-editable-paragraph', { 'ps-report-body-paragraph': isBodyParagraph(block.text, section.title) }]" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"><template v-for="(part, partIndex) in reportCitationParts(block.text, section.title, citations.length)" :key="partIndex"><sup v-if="part.citation" class="ps-report-citation" contenteditable="false">{{ part.text }}</sup><template v-else>{{ part.text }}</template></template></div>
-                  <el-button v-if="!isReadOnly && isBodyParagraph(block.text, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, block.start, block.end)">重新生成此段</el-button>
+                  <div v-stable-caret :class="['ps-report-editable-paragraph', { 'ps-report-body-paragraph': isBodyParagraph(block.text, section.title) }]" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"><template v-for="(part, partIndex) in reportCitationParts(block.text, section.title, citations.length)" :key="partIndex"><sup v-if="part.citation" class="ps-report-citation" contenteditable="false">{{ part.text }}</sup><template v-else>{{ part.text }}</template></template><span v-if="!isReadOnly && block.text.trim() && isBodyParagraph(block.text, section.title)" class="ps-paragraph-regenerate-wrap" contenteditable="false"><el-button class="ps-paragraph-regenerate" size="small" text circle :icon="Refresh" title="重新生成此段" aria-label="重新生成此段" :disabled="rewriteBusy" @mousedown.prevent.stop @mouseup.stop @keydown.stop @click.stop="openRangeRewrite(section, block.start, block.end)" /></span></div>
                 </div>
               </template>
             </div>
@@ -95,8 +94,8 @@
                       </sup>
                       <template v-else>{{ part.text }}</template>
                     </template>
+                    <el-button v-if="!isReadOnly && item.paragraph.trim() && isBodyParagraph(item.paragraph, section.title)" class="ps-paragraph-regenerate" size="small" text circle :icon="Refresh" title="重新生成此段" aria-label="重新生成此段" :disabled="rewriteBusy" @mousedown.prevent.stop @mouseup.stop @keydown.stop @click.stop="openRangeRewrite(section, item.start, item.end)" />
                   </p>
-                  <el-button v-if="!isReadOnly && isBodyParagraph(item.paragraph, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, item.start, item.end)">重新生成此段</el-button>
                 </div>
               </template>
             </div>
@@ -215,7 +214,7 @@ import { vStableCaret } from '@/utils/portal/stableCaret'
 import { citationSentenceBounds, citationSentenceRange } from '@/utils/portal/citationHighlight'
 import { makeRewriteDraft, applyRewriteDraft, rewriteRequest } from '@/utils/portal/reportRewrite'
 import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
-import { ArrowDown, ArrowDownBold, ArrowLeft, ArrowUpBold, CircleCheck, CollectionTag, DeleteFilled, Download, Grid, InfoFilled, Link, Loading, MagicStick, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowDownBold, ArrowLeft, ArrowUpBold, CircleCheck, CollectionTag, DeleteFilled, Download, Grid, InfoFilled, Link, Loading, MagicStick, MoreFilled, Picture, Plus, Refresh, View, WarningFilled } from '@element-plus/icons-vue'
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
 import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, getPipelineResearchReportDiagram, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
@@ -1225,11 +1224,11 @@ onBeforeUnmount(() => {
 .ps-report-inline-figure img { max-width: 100%; border-radius: 10px; border: 1px solid var(--ps-line, #e5e7eb); box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
 .ps-report-inline-figure figcaption { color: var(--ps-muted, #526277); font-size: 12px; line-height: 1.6; text-align: center; }
 .ps-report-inline-actions { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
-.ps-report-block-wrap { display: flex; align-items: flex-start; gap: 6px; }
-.ps-report-block-wrap > p { flex: 1; min-width: 0; }
-.ps-report-editable-paragraph { flex: 1; min-width: 0; min-height: 1.9em; white-space: pre-wrap; outline: none; }
-.ps-paragraph-regenerate { flex-shrink: 0; opacity: .55; }
-.ps-paragraph-regenerate:hover, .ps-paragraph-regenerate:focus-visible { opacity: 1; }
+.ps-report-block-wrap { display: block; }
+.ps-report-editable-paragraph { min-width: 0; min-height: 1.9em; white-space: pre-wrap; outline: none; }
+.ps-paragraph-regenerate-wrap { display: inline-flex; align-items: center; vertical-align: middle; margin-left: 4px; }
+.ps-report-section-body .ps-paragraph-regenerate.el-button { width: 22px; height: 22px; min-height: 0; padding: 0; margin: 0; vertical-align: middle; opacity: .45; }
+.ps-report-section-body .ps-paragraph-regenerate.el-button:hover, .ps-report-section-body .ps-paragraph-regenerate.el-button:focus-visible { opacity: 1; }
 .ps-image-prompt-note { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 10px; color: var(--ps-muted); font-size: 13px; line-height: 1.6; }
 .ps-report-inline-loading { display: inline-flex; align-items: center; justify-content: center; width: min(100%, 520px); height: 180px; border-radius: 10px; background: var(--el-fill-color-lighter, #f5f7fa); color: var(--ps-muted, #526277); font-size: 13px; }
 </style>
