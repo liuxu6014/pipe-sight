@@ -548,6 +548,7 @@ function watchImageRegeneration(assetId) {
         stopImagePolling(key)
         imageRegenerating.value = { ...imageRegenerating.value, [key]: false }
         refreshInlineImage(key)
+        await refreshReportRevision()
         syncInlineImageCaption(key, row.caption)
         ElMessage.success('配图已重新生成')
         return
@@ -569,6 +570,12 @@ function watchImageRegeneration(assetId) {
   }
   imagePollTimers.set(key, setTimeout(tick, 3000))
 }
+async function refreshReportRevision() {
+  try {
+    const res = await getPipelineResearchReport(String(report.value.id))
+    if (res.data) report.value = { ...report.value, revision: res.data.revision, versionNo: res.data.versionNo, content: res.data.content }
+  } catch { /* 保留旧 revision，下次保存会提示刷新 */ }
+}
 function syncInlineImageCaption(assetId, caption) {
   const clean = String(caption || '').trim()
   if (!clean) return
@@ -582,9 +589,9 @@ function syncInlineImageCaption(assetId, caption) {
       return `![${prefix}${clean}](${markerId})`
     })
     if (next !== content) {
+      // 后端图注同步已写入正文，这里只同步本地显示，不再触发保存（避免 revision 冲突）。
       section.content = next
       refreshWordCount(section)
-      markSaving()
     }
   }
 }
