@@ -158,9 +158,8 @@
           <section class="ps-rewrite-pane">
             <header class="ps-rewrite-pane-head">
               <h3>改写建议<span class="ps-rewrite-pane-hint">可直接编辑</span></h3>
-              <div class="ps-rewrite-pane-head-right">
-                <span v-if="rewriteResult">{{ rewriteResult.length }} 字</span>
-                <el-button v-else size="small" type="primary" plain :loading="rewriteBusy" @click="generateRewrite">生成建议</el-button>
+              <div v-if="rewriteResult" class="ps-rewrite-pane-head-right">
+                <span>{{ rewriteResult.length }} 字</span>
               </div>
             </header>
             <div class="ps-rewrite-pane-body">
