@@ -90,15 +90,17 @@
                     <el-button size="small" plain :disabled="!!imageRegenerating[item.image.assetId]" @click.stop="openImagePrompt(item.image)">重新生成</el-button>
                   </div>
                 </figure>
-                <p v-else :class="{ 'ps-report-body-paragraph': isBodyParagraph(item.paragraph, section.title) }">
-                  <template v-for="(part, partIndex) in item.parts" :key="partIndex">
-                    <sup v-if="part.citation" class="ps-report-citation" :data-citation-position="`${paragraphIndex}-${partIndex}`" :contenteditable="false">
-                      <el-button class="ps-citation-trigger" :auto-insert-space="false" :aria-label="`查看引用 ${part.text}`" @click.stop="showCitation(part.text)">{{ part.text }}</el-button>
-                    </sup>
-                    <template v-else>{{ part.text }}</template>
-                  </template>
+                <div v-else class="ps-report-block-wrap">
+                  <p :class="{ 'ps-report-body-paragraph': isBodyParagraph(item.paragraph, section.title) }">
+                    <template v-for="(part, partIndex) in item.parts" :key="partIndex">
+                      <sup v-if="part.citation" class="ps-report-citation" :data-citation-position="`${paragraphIndex}-${partIndex}`" :contenteditable="false">
+                        <el-button class="ps-citation-trigger" :auto-insert-space="false" :aria-label="`查看引用 ${part.text}`" @click.stop="showCitation(part.text)">{{ part.text }}</el-button>
+                      </sup>
+                      <template v-else>{{ part.text }}</template>
+                    </template>
+                  </p>
                   <el-button v-if="!isReadOnly && isBodyParagraph(item.paragraph, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, item.start, item.end)">重新生成此段</el-button>
-                </p>
+                </div>
               </template>
             </div>
           </section>
@@ -1146,8 +1148,9 @@ onBeforeUnmount(() => {
 .ps-report-inline-figure { margin: 18px 0 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ps-report-inline-figure img { max-width: 100%; border-radius: 10px; border: 1px solid var(--ps-line, #e5e7eb); box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
 .ps-report-inline-figure figcaption { color: var(--ps-muted, #526277); font-size: 12px; line-height: 1.6; text-align: center; }
-.ps-report-inline-actions { display: flex; justify-content: center; gap: 8px; }
+.ps-report-inline-actions { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
 .ps-report-block-wrap { display: flex; align-items: flex-start; gap: 6px; }
+.ps-report-block-wrap > p { flex: 1; min-width: 0; }
 .ps-report-editable-paragraph { flex: 1; min-width: 0; white-space: pre-wrap; outline: none; }
 .ps-paragraph-regenerate { flex-shrink: 0; opacity: .55; }
 .ps-paragraph-regenerate:hover, .ps-paragraph-regenerate:focus-visible { opacity: 1; }
