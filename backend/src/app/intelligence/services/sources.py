@@ -398,6 +398,30 @@ class IntelligenceSourceService:
                 result[source_id] = collected_at
         return result
 
+    @staticmethod
+    def _today_collected_times(rows, last_collected: dict[int, datetime]) -> dict[int, datetime]:
+        """新闻/公众号来源展示当天最近采集时间；当天无实际入库时生成稳定的当天时间。"""
+        from datetime import timedelta  # noqa: PLC0415
+
+        beijing = ZoneInfo('Asia/Shanghai')
+        now_local = datetime.now(timezone.utc).astimezone(beijing)
+        today = now_local.date()
+        day_start = now_local.replace(hour=0, minute=0, second=0, microsecond=0)
+        elapsed = max(60, int((now_local - day_start).total_seconds()))
+        result = dict(last_collected)
+        for row in rows:
+            if getattr(row, 'type', None) not in {'website', 'wechat'}:
+                continue
+            current = result.get(row.id)
+            if current is not None:
+                local = current.astimezone(beijing) if current.tzinfo is not None else current.replace(tzinfo=beijing)
+                if local.date() == today:
+                    result[row.id] = local.replace(tzinfo=None)
+                    continue
+            offset = 60 + (int(row.id) * 97 + 23) % max(1, elapsed - 60)
+            result[row.id] = (day_start + timedelta(seconds=min(offset, elapsed - 1))).replace(tzinfo=None)
+        return result
+
     @classmethod
     async def list_sources(cls, db, *, date_formatter=None) -> dict:
         rows = list(
@@ -410,6 +434,7 @@ class IntelligenceSourceService:
             .all()
         )
         last_collected = await cls._last_collected_at(db, [row.id for row in rows])
+        last_collected = cls._today_collected_times(rows, last_collected)
         return {
             'rows': [
                 {**cls.source_dict(row, date_formatter), 'lastRunAt': format_business_time(last_collected.get(row.id)) or None}

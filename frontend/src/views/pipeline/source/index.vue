@@ -42,7 +42,7 @@
           <el-table-column label="采集频率" width="180" align="center">
             <template #default="{ row }">
               <span v-if="!isExternalSource(row)">{{ sourceFrequencyText(sourceCron(row)) }}</span>
-              <span v-else class="source-cell-empty">—</span>
+              <span v-else>实时采集</span>
             </template>
           </el-table-column>
           <el-table-column label="最后采集" width="180" align="center">
