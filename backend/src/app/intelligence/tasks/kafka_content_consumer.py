@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 from aiokafka import AIOKafkaConsumer, TopicPartition
 from aiokafka.structs import OffsetAndMetadata
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
@@ -245,41 +245,43 @@ async def _ensure_source(db, message: KafkaContentMessage, now) -> Any:
 
     async with _source_lock:
         source_type = CONTENT_TYPE_TO_SOURCE_TYPE[message.content_type]
+        source_name = (_canonical_source_name(message) or message.source_name or '未知来源').strip()[:255]
+        conditions = []
         if message.content_type == 'wechat' and message.source_bizid:
+            conditions.append(PipelineSource.config['bizid'].astext == message.source_bizid)
+        conditions.append(
+            and_(
+                func.lower(func.trim(PipelineSource.name)) == source_name.lower(),
+                PipelineSource.type == source_type,
+            )
+        )
+        row = None
+        # 先匹配有效来源（不限定 adapter，避免 Kafka 公众号/网站与既有 RSS/网页来源重复建档）。
+        for condition in conditions:
             row = (
-                (
-                    await db.execute(
-                        select(PipelineSource).where(
-                            PipelineSource.adapter == ADAPTER_KEY,
-                            PipelineSource.config['bizid'].astext == message.source_bizid,
-                        )
-                    )
-                )
+                (await db.execute(select(PipelineSource).where(PipelineSource.deleted_at.is_(None), condition)))
                 .scalars()
                 .first()
             )
-        else:
-            source_name = _canonical_source_name(message) or message.source_name
-            row = (
-                (
-                    await db.execute(
-                        select(PipelineSource).where(
-                            PipelineSource.adapter == ADAPTER_KEY,
-                            PipelineSource.name == source_name,
-                            PipelineSource.type == source_type,
-                        )
-                    )
+            if row is not None:
+                break
+        # 有效来源不存在时，若同名来源已被删除，仍返回该停用记录以跳过，避免自动重建。
+        if row is None:
+            for condition in conditions:
+                row = (
+                    (await db.execute(select(PipelineSource).where(PipelineSource.deleted_at.is_not(None), condition)))
+                    .scalars()
+                    .first()
                 )
-                .scalars()
-                .first()
-            )
+                if row is not None:
+                    break
         if row is not None:
             return row
         config: dict = {}
         if message.source_bizid:
             config = {'bizid': message.source_bizid, 'account': message.source_name}
         source = PipelineSource(
-            name=(_canonical_source_name(message) or message.source_name or '未知来源')[:255],
+            name=source_name,
             type=source_type,
             url=message.source_url,
             adapter=ADAPTER_KEY,
