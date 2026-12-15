@@ -287,6 +287,95 @@ async def _ensure_source(db, message: KafkaContentMessage, now) -> Any:
     return source
 
 
+async def _filter_existing_records(db, groups: dict[str, dict], outcome_by_msg: dict[int, str]) -> None:
+    """调 LLM 前先按 URL/DOI 查库：已入库且已有摘要的文章直接跳过，不浪费模型调用。"""
+    from sqlalchemy import or_, select  # noqa: PLC0415
+
+    from app.intelligence.models.content import PipelineArticle, PipelinePaper  # noqa: PLC0415
+    from app.intelligence.services.collection_persistence import canonical_url, normalize_doi  # noqa: PLC0415
+
+    for kind, group in groups.items():
+        records = group['records']
+        if not records:
+            continue
+        news_urls: list[str] = []
+        paper_dois: list[str] = []
+        paper_urls: list[str] = []
+        for record in records:
+            try:
+                url = canonical_url(record.get('url')) if record.get('url') else None
+            except ValueError:
+                url = None
+            if kind == 'paper':
+                try:
+                    doi = normalize_doi(record.get('doi'))
+                except ValueError:
+                    doi = None
+                if doi:
+                    paper_dois.append(doi)
+                if url:
+                    paper_urls.append(url)
+            elif url:
+                news_urls.append(url)
+        existing: set[str] = set()
+        if kind == 'paper':
+            filters = []
+            if paper_dois:
+                filters.append(PipelinePaper.doi.in_(paper_dois))
+            if paper_urls:
+                filters.append(PipelinePaper.url.in_(paper_urls))
+            if filters:
+                rows = (
+                    await db.execute(
+                        select(PipelinePaper.doi, PipelinePaper.url).where(
+                            or_(*filters), PipelinePaper.summary.isnot(None), PipelinePaper.summary != ''
+                        )
+                    )
+                ).all()
+                for doi, url in rows:
+                    if doi:
+                        existing.add(f'doi:{doi}')
+                    if url:
+                        existing.add(f'url:{url}')
+        elif news_urls:
+            rows = (
+                await db.execute(
+                    select(PipelineArticle.url).where(
+                        PipelineArticle.url.in_(news_urls),
+                        PipelineArticle.summary.isnot(None),
+                        PipelineArticle.summary != '',
+                    )
+                )
+            ).all()
+            existing.update(url for (url,) in rows)
+
+        if not existing:
+            continue
+        kept = {'sources': [], 'records': [], 'msgs': []}
+        for source, record, msg in zip(group['sources'], records, group['msgs']):
+            hit = False
+            try:
+                url = canonical_url(record.get('url')) if record.get('url') else None
+            except ValueError:
+                url = None
+            if kind == 'paper':
+                try:
+                    doi = normalize_doi(record.get('doi'))
+                except ValueError:
+                    doi = None
+                hit = (doi is not None and f'doi:{doi}' in existing) or (url is not None and f'url:{url}' in existing)
+            else:
+                hit = url is not None and url in existing
+            if hit:
+                outcome_by_msg[id(msg)] = 'skipped'
+            else:
+                kept['sources'].append(source)
+                kept['records'].append(record)
+                kept['msgs'].append(msg)
+        group.clear()
+        group.update(kept)
+
+
 async def _process_batch(messages: list, args) -> list[tuple[Any, str]]:
     """批量处理消息：同类型合并为一次翻译 + 一次打标签调用，再逐条写库。"""
     from app.intelligence.services.content_processing import ContentProcessingService  # noqa: PLC0415
@@ -317,8 +406,13 @@ async def _process_batch(messages: list, args) -> list[tuple[Any, str]]:
             group['records'].append(record)
             group['msgs'].append(msg)
 
+        # URL/DOI 预查重：已入库且已有摘要的记录直接跳过，不调用翻译/处理模型。
+        await _filter_existing_records(db, groups, outcome_by_msg)
+
         sessions = async_sessionmaker(bind=db.bind, expire_on_commit=False, autoflush=False)
         for kind, group in groups.items():
+            if not group['records']:
+                continue
             try:
                 first_source = group['sources'][0]
                 snapshot = await ContentProcessingService.freeze(
