@@ -32,8 +32,6 @@
     <el-alert v-if="report.readOnly" title="正在只读查看其他用户的报告" description="可查看正文和引用；编辑及导出文件由报告所有者操作。" type="info" :closable="false" show-icon />
     <el-alert v-else-if="isReadOnly" title="当前报告已正式发布，处于只读状态" description="可阅读正文、查看引用和导出报告。如需修改，请先由管理员撤销发布。" type="info" :closable="false" show-icon />
     <el-alert v-if="report.requiresReview" title="当前报告为待复核草稿" :description="report.generationWarning || '该报告未完成全量模型生成，请配置可用模型或人工复核后再作为正式成果使用。'" type="warning" :closable="false" show-icon />
-    <el-alert v-if="!isDigest" class="ps-citation-check-status" :title="citationCheckLabel" description="仅检查引用编号、来源与正文位置的对应关系；不代表事实核验通过。" :type="citationCheckState === 'passed' ? 'success' : citationCheckState === 'warning' || citationCheckState === 'stale' ? 'warning' : 'info'" :closable="false" />
-    <el-alert v-if="!isDigest && ['warning', 'stale'].includes(outlineCheckState)" class="ps-outline-check-status" :title="outlineCheckLabel" :description="outlineCheckDescription" type="warning" :closable="false" show-icon />
     <div v-if="lastPrompt" class="ps-last-prompt" aria-label="上一次提问"><strong>上一次提问</strong><p>{{ lastPrompt }}</p></div>
     <div class="ps-editor-layout" :class="{ 'is-reading': !isEditing, 'has-outline': outlineVisible, 'has-inspector': inspectorVisible }">
       <aside v-if="outlineVisible" ref="outlinePanelRef" class="ps-outline-panel">
@@ -193,7 +191,7 @@
 import { returnToPreviousPage } from '@/utils/portal/openContent'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox, ElNotification } from 'element-plus'
 import { getToken } from '@/utils/auth'
 import { openPortalContent } from '@/utils/portal/openContent'
 import { getCitationPath } from '@/utils/portal/citationRouting'
@@ -717,6 +715,27 @@ const outlineCheckDescription = computed(() => {
     ? `章节“${issue.section || '未命名'}”约 ${issue.actualWords} 字词，规划 ${issue.targetWords} 字。` : '存在篇幅偏差，请核对章节正文与规划字数。')).join('；')
     || '存在篇幅偏差，请核对章节正文与规划字数。引用检查通过不代表篇幅符合要求。'
 })
+const notifiedCheckKeys = new Set()
+function notifyCheckStates() {
+  if (!loaded.value || isDigest.value) return
+  const notes = []
+  if (['warning', 'stale'].includes(citationCheckState.value)) {
+    notes.push({
+      key: `citation:${citationCheckState.value}`,
+      title: citationCheckLabel.value,
+      message: '仅检查引用编号、来源与正文位置的对应关系；不代表事实核验通过。'
+    })
+  }
+  if (['warning', 'stale'].includes(outlineCheckState.value)) {
+    notes.push({ key: `outline:${outlineCheckState.value}`, title: outlineCheckLabel.value, message: outlineCheckDescription.value })
+  }
+  for (const note of notes) {
+    if (notifiedCheckKeys.has(note.key)) continue
+    notifiedCheckKeys.add(note.key)
+    ElNotification({ title: note.title, message: note.message, type: 'warning', duration: 6000, position: 'top-right' })
+  }
+}
+watch([loaded, citationCheckState, outlineCheckState], () => nextTick(notifyCheckStates))
 const referenceDigest = computed(() => isDigest.value && report.value.metadata?.modelSnapshot?.document_format === 'digest-reference-v1')
 const projectForm = computed(() => report.value.metadata?.projectDemandForm)
 const referencePeriod = computed(() => digestPeriodLabel(report.value.metadata?.period))
@@ -978,6 +997,7 @@ async function loadReport() {
   }
 }
 watch(() => route.params.id, () => {
+  notifiedCheckKeys.clear()
   rewriteSequence += 1
   rewriteVisible.value = false; rewriteBusy.value = false; rewriteDraft.value = null
   rewriteSelection.value = null; rewriteResult.value = ''; rewriteError.value = ''
