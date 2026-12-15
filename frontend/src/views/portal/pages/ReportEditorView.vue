@@ -142,9 +142,11 @@
         <div class="ps-rewrite-direction">
           <div class="ps-rewrite-direction-head">
             <label for="report-rewrite-instruction">改写要求 / 修改建议</label>
-            <span v-if="rewriteAdviceBusy" role="status"><el-icon class="is-loading"><Loading /></el-icon>正在分析原文并生成修改方向建议…</span>
-            <span v-else-if="rewriteAdviceReady">已生成修改方向建议，可继续编辑后点击「生成改写稿」</span>
-            <span v-else>可输入修改方向，或留空点击「生成建议」</span>
+            <div class="ps-rewrite-direction-actions">
+              <span v-if="rewriteAdviceBusy" role="status"><el-icon class="is-loading"><Loading /></el-icon>正在分析原文并生成修改方向建议…</span>
+              <span v-else-if="rewriteAdviceReady">已生成修改方向建议，可继续编辑后点击「生成改写稿」</span>
+              <el-button size="small" type="primary" plain :loading="rewriteAdviceBusy" :disabled="rewriteBusy" @click="generateRewriteAdvice">{{ rewriteAdviceReady ? '重新生成建议' : '生成建议' }}</el-button>
+            </div>
           </div>
           <el-input id="report-rewrite-instruction" v-model="rewriteInstruction" type="textarea" :rows="3" resize="none" maxlength="4000" show-word-limit :disabled="rewriteBusy || rewriteAdviceBusy" placeholder="例如：更简洁精炼、突出工程应用价值、语气更正式、控制在 200 字以内；也可留空直接点击「生成建议」由模型给出修改方向" />
         </div>
@@ -183,7 +185,7 @@
         </div>
         <el-alert v-if="rewriteError" :title="rewriteError" type="error" :closable="false" show-icon />
       </template>
-      <template #footer><div class="ps-rewrite-footer"><el-button :disabled="rewriteBusy || rewriteAdviceBusy" @click="rewriteVisible = false">取消</el-button><el-button :type="!rewriteAdviceReady && !rewriteResult ? 'primary' : undefined" :loading="rewriteAdviceBusy" :disabled="rewriteBusy" @click="generateRewriteAdvice">{{ rewriteAdviceReady ? '重新生成建议' : '生成建议' }}</el-button><el-button :type="rewriteAdviceReady && !rewriteResult ? 'primary' : undefined" :loading="rewriteBusy" :disabled="rewriteAdviceBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成改写稿' : '生成改写稿' }}</el-button><el-button type="primary" :disabled="rewriteBusy || rewriteAdviceBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></div></template>
+      <template #footer><div class="ps-rewrite-footer"><el-button :disabled="rewriteBusy || rewriteAdviceBusy" @click="rewriteVisible = false">取消</el-button><el-button :type="!rewriteResult ? 'primary' : undefined" :loading="rewriteBusy" :disabled="rewriteAdviceBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成改写稿' : '生成改写稿' }}</el-button><el-button type="primary" :disabled="rewriteBusy || rewriteAdviceBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></div></template>
     </el-dialog>
     <el-dialog v-model="imagePromptVisible" title="重新生成配图" width="min(640px, 94vw)" :close-on-click-modal="!imagePromptBusy" :close-on-press-escape="!imagePromptBusy" :show-close="!imagePromptBusy">
       <p class="ps-image-prompt-note"><el-icon><InfoFilled /></el-icon>修改提示词后将按新提示词重新生成这张图片（统一为真实摄影照片风格，不生成卡通/动画插画），并自动更新正文中的图片与图注。</p>
@@ -1147,6 +1149,8 @@ onBeforeUnmount(() => {
 .ps-rewrite-direction-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
 .ps-rewrite-direction-head label { color: var(--ps-ink-2, #4b5563); font-size: 13px; font-weight: 600; }
 .ps-rewrite-direction-head span { display: inline-flex; align-items: center; gap: 5px; color: var(--ps-muted); font-size: 12px; }
+.ps-rewrite-direction-actions { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ps-rewrite-direction-actions :deep(.el-button) { flex-shrink: 0; }
 .ps-rewrite-direction :deep(.el-textarea__inner) { font-size: 13px; line-height: 1.65; }
 .ps-rewrite-footer { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .ps-rewrite-footer :deep(.el-button) { margin-left: 0; }

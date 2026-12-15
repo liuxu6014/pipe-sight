@@ -14,6 +14,7 @@ from app.research.repositories.research_repository import ResearchDao
 from app.research.services.export_storage import ReportExportStorage
 from app.research.services.exporters import build_file
 from app.research.services.model_generation import ModelGateway
+from app.research.services.report_content import sections_from_markdown
 from app.research.services.report_revision import report_revision
 from app.research.services.reports import ResearchReportService
 from config.database import AsyncSessionLocal
@@ -276,7 +277,7 @@ class ResearchReportExportService:
                             PipelineReportVersion.report_id == report.id,
                             PipelineReportVersion.version == report.version,
                         )
-                        .values(content=report.content)
+                        .values(content=report.content, sections=sections_from_markdown(report.content))
                     )
             return
         kind = (row.config_snapshot or {}).get('kind') or 'illustration'
@@ -318,7 +319,7 @@ class ResearchReportExportService:
         await db.execute(
             update(PipelineReportVersion)
             .where(PipelineReportVersion.report_id == report.id, PipelineReportVersion.version == report.version)
-            .values(content=report.content)
+            .values(content=report.content, sections=sections_from_markdown(report.content))
         )
 
     @classmethod
