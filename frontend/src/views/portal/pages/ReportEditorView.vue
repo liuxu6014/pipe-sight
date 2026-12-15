@@ -72,7 +72,7 @@
                   </div>
                 </figure>
                 <div v-else class="ps-report-block-wrap">
-                  <div v-stable-caret v-editable-text="block.text" class="ps-report-editable-paragraph" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"></div>
+                  <div v-stable-caret v-editable-text="block.text" :class="['ps-report-editable-paragraph', { 'ps-report-body-paragraph': isBodyParagraph(block.text, section.title) }]" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"></div>
                   <el-button v-if="!isReadOnly && isBodyParagraph(block.text, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, block.start, block.end)">重新生成此段</el-button>
                 </div>
               </template>
