@@ -134,7 +134,7 @@ class ResearchReportExportService:
     @classmethod
     def _realistic_image_prompt(cls, prompt: str) -> str:
         text = str(prompt or '').strip()
-        if not text or '真实摄影照片风格' in text:
+        if not text or '专业纪实摄影，非卡通' in text:
             return text
         return text if text.endswith(('。', '.', '；', ';')) else f'{text}。' + cls.IMAGE_REALISTIC_STYLE
 
