@@ -123,7 +123,7 @@ async def put_processing_config(
 @ai_model_controller.get('/purpose-config/{purpose}', dependencies=[UserInterfaceAuthDependency('ai:model:query')])
 async def get_generation_config(
     request: Request,
-    purpose: Literal['image', 'digest', 'research'],
+    purpose: Literal['image', 'digest', 'research', 'suggestion'],
     query_db: Annotated[AsyncSession, DBSessionDependency()],
 ) -> Response:
     try:
@@ -135,7 +135,7 @@ async def get_generation_config(
 @ai_model_controller.put('/purpose-config/{purpose}', dependencies=[UserInterfaceAuthDependency('ai:model:edit')])
 async def put_generation_config(
     request: Request,
-    purpose: Literal['image', 'digest', 'research'],
+    purpose: Literal['image', 'digest', 'research', 'suggestion'],
     payload: TranslationModelSelection,
     query_db: Annotated[AsyncSession, DBSessionDependency()],
 ) -> Response:

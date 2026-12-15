@@ -85,7 +85,19 @@ class ReportRewriteService:
         from app.intelligence.services.templates import PipelineTemplateService  # noqa: PLC0415
 
         purpose = 'digest' if report.type in {'daily', 'weekly', 'monthly'} else report.type
-        model_id, _ = await PipelineTemplateService.generation_model_ids(db, purpose, template, required=True)
+        model_id = None
+        if action == 'advice':
+            from app.intelligence.services.translation_settings import (  # noqa: PLC0415
+                GENERATION_PURPOSES,
+                configured_model_id,
+            )
+
+            try:
+                model_id = await configured_model_id(db, GENERATION_PURPOSES['suggestion'][0])
+            except ValueError as exc:
+                raise ServiceException(message='模型用途配置无效，请联系管理员重新设置') from exc
+        if model_id is None:
+            model_id, _ = await PipelineTemplateService.generation_model_ids(db, purpose, template, required=True)
         model = await ResearchDao.get_model(db, model_id) if model_id is not None else None
         if not model or not model.is_enabled or 'text_generate' not in (model.capabilities or []):
             raise ServiceException(message='当前用途未配置可用的文本模型，请联系管理员')

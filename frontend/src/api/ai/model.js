@@ -19,7 +19,7 @@ export function listModelAll() {
 }
 
 function generationPurpose(purpose) {
-  if (!['image', 'digest', 'research'].includes(purpose)) throw new Error('生成模型用途不合法');
+  if (!['image', 'digest', 'research', 'suggestion'].includes(purpose)) throw new Error('生成模型用途不合法');
   return purpose;
 }
 export function getGenerationModelConfig(purpose) {

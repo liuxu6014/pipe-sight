@@ -12,6 +12,7 @@ GENERATION_PURPOSES = {
     'image': ('pipeline.generation.image.modelId', '图片生成模型', 'image_generate'),
     'digest': ('pipeline.generation.digest.modelId', '简报生成模型', 'text_generate'),
     'research': ('pipeline.generation.research.modelId', '科研报告生成模型', 'text_generate'),
+    'suggestion': ('pipeline.generation.suggestion.modelId', '改写建议模型', 'text_generate'),
 }
 
 
