@@ -163,14 +163,19 @@
               </div>
             </header>
             <div class="ps-rewrite-pane-body">
-              <el-input v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" :disabled="rewriteBusy" aria-label="改写建议，可直接输入" placeholder="点击下方「生成建议」自动生成，或直接在这里输入、粘贴改写内容，确认后替换原文。" />
+              <el-input v-model="rewriteResult" type="textarea" class="ps-rewrite-result-input" resize="none" :disabled="rewriteBusy" aria-label="改写建议，可直接输入" placeholder=" " />
+              <div v-if="!rewriteResult && !rewriteBusy" class="ps-rewrite-empty" aria-hidden="true">
+                <el-icon><MagicStick /></el-icon>
+                <strong>尚未生成改写建议</strong>
+                <span>点击底部「生成建议」自动生成，或直接点击此处输入、粘贴改写内容，确认后再替换原文。</span>
+              </div>
               <div v-if="rewriteBusy" class="ps-rewrite-overlay" role="status"><el-icon class="is-loading"><Loading /></el-icon><span>正在生成建议，完成后替换此处内容…</span></div>
             </div>
           </section>
         </div>
         <el-alert v-if="rewriteError" :title="rewriteError" type="error" :closable="false" show-icon />
       </template>
-      <template #footer><el-button :disabled="rewriteBusy" @click="rewriteVisible = false">取消</el-button><el-button :loading="rewriteBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成' : '生成建议' }}</el-button><el-button type="primary" :disabled="rewriteBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
+      <template #footer><el-button :disabled="rewriteBusy" @click="rewriteVisible = false">取消</el-button><el-button :type="rewriteResult ? undefined : 'primary'" :loading="rewriteBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成' : '生成建议' }}</el-button><el-button type="primary" :disabled="rewriteBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
     </el-dialog>
     <el-dialog v-model="imagePromptVisible" title="重新生成配图" width="min(640px, 94vw)" :close-on-click-modal="!imagePromptBusy" :close-on-press-escape="!imagePromptBusy" :show-close="!imagePromptBusy">
       <p class="ps-image-prompt-note"><el-icon><InfoFilled /></el-icon>修改提示词后将按新提示词重新生成这张图片，并自动更新正文中的图片与图注。</p>
@@ -201,7 +206,7 @@ import { vEditableText, vStableCaret } from '@/utils/portal/stableCaret'
 import { citationSentenceBounds, citationSentenceRange } from '@/utils/portal/citationHighlight'
 import { makeRewriteDraft, applyRewriteDraft, rewriteRequest } from '@/utils/portal/reportRewrite'
 import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
-import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, Grid, InfoFilled, Link, Loading, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, Grid, InfoFilled, Link, Loading, MagicStick, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
 import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, getPipelineResearchReportDiagram, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
@@ -1123,6 +1128,10 @@ onBeforeUnmount(() => {
 .ps-rewrite-result-input { height: 100%; }
 .ps-rewrite-result-input :deep(.el-textarea__inner) { height: 100% !important; min-height: 100% !important; border: 0; box-shadow: none; padding: 0; font-size: 14px; line-height: 1.85; resize: none; }
 .ps-rewrite-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; height: 100%; color: var(--ps-muted); text-align: center; }
+.ps-rewrite-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 36px; color: var(--ps-muted); text-align: center; pointer-events: none; }
+.ps-rewrite-empty .el-icon { font-size: 30px; color: var(--ps-blue); opacity: .75; }
+.ps-rewrite-empty strong { color: var(--ps-ink); font-size: 15px; font-weight: 600; }
+.ps-rewrite-empty span { max-width: 320px; font-size: 13px; line-height: 1.7; }
 .ps-rewrite-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; background: rgba(255, 255, 255, 0.78); color: var(--ps-muted); font-size: 13px; }
 @media (max-width: 900px) {
   .ps-rewrite-comparison { grid-template-columns: minmax(0, 1fr); }
