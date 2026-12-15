@@ -64,21 +64,40 @@
             </div>
             <div class="ps-section-heading"><h2 v-stable-caret :contenteditable="isEditing && !isReadOnly" aria-label="编辑章节标题" @input="updateSectionTitle($event, section)" @compositionend="updateSectionTitle($event, section)">{{ referenceDigest && !isEditing ? `${digestCategoryNumber(index + 1)}、${section.title}` : section.title }}</h2><div v-if="isEditing" class="ps-section-actions"><el-button v-if="isBodyParagraph('', section.title)" plain size="small" :disabled="isReadOnly || rewriteBusy" @click.stop="openRewrite(section)">改写本章</el-button><el-button :icon="ArrowUp" circle class="ps-ui-action" title="章节上移" aria-label="章节上移" :disabled="isReadOnly || index <= 0" @click.stop="moveSection(-1, section.id)" /><el-button :icon="ArrowDown" circle class="ps-ui-action" title="章节下移" aria-label="章节下移" :disabled="isReadOnly || index >= sections.length - 1" @click.stop="moveSection(1, section.id)" /><el-button :icon="Delete" circle class="ps-ui-action" title="删除章节" aria-label="删除章节" :disabled="isReadOnly || sections.length <= 1" @click.stop="removeSection(section.id)" /></div></div>
             <DigestSectionContent v-if="referenceDigest" :ref="el => setSectionBody(section.id, el?.$el)" v-model:content="section.content" :editable="isEditing && !isReadOnly" @update:content="section.words = section.content.length; wordCount = sections.reduce((sum, item) => sum + Number(item.words || 0), 0); markSaving()" />
-            <div v-else-if="isEditing && !isReadOnly" key="editing" v-stable-caret v-editable-text="section.content" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body ps-report-section-editable" contenteditable="true" :aria-label="`${section.title}正文`" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)" @input="updateSectionContent($event, section)" @compositionend="updateSectionContent($event, section)" />
-            <div v-else key="reading" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body" :aria-label="`${section.title}正文`">
-              <template v-for="({ paragraph, parts, image }, paragraphIndex) in bodyParagraphs.get(section.id)" :key="paragraphIndex">
-                <figure v-if="image" class="ps-report-inline-figure">
-                  <img v-if="inlineImageSrc(image.assetId)" :src="inlineImageSrc(image.assetId)" :alt="image.alt" loading="lazy" />
+            <div v-else-if="isEditing && !isReadOnly" key="editing" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body ps-report-section-editable" :aria-label="`${section.title}正文`">
+              <template v-for="(block, blockIndex) in sectionBlocks(section)" :key="blockIndex">
+                <figure v-if="block.type === 'image'" class="ps-report-inline-figure">
+                  <img v-if="inlineImageSrc(block.assetId)" :src="inlineImageSrc(block.assetId)" :alt="block.alt" loading="lazy" />
                   <span v-else class="ps-report-inline-loading" role="status">配图加载中…</span>
-                  <figcaption>{{ image.alt }}</figcaption>
+                  <figcaption>{{ block.alt }}</figcaption>
+                  <div v-if="!isReadOnly" class="ps-report-inline-actions">
+                    <el-button size="small" plain :disabled="!!imageRegenerating[block.assetId]" @click.stop="openImagePrompt(block)">重新生成</el-button>
+                  </div>
                 </figure>
-                <p v-else :class="{ 'ps-report-body-paragraph': isBodyParagraph(paragraph, section.title) }">
-                  <template v-for="(part, partIndex) in parts" :key="partIndex">
+                <div v-else class="ps-report-block-wrap">
+                  <div v-stable-caret v-editable-text="block.text" class="ps-report-editable-paragraph" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"></div>
+                  <el-button v-if="!isReadOnly && isBodyParagraph(block.text, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, block.start, block.end)">重新生成此段</el-button>
+                </div>
+              </template>
+            </div>
+            <div v-else key="reading" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body" :aria-label="`${section.title}正文`">
+              <template v-for="(item, paragraphIndex) in bodyParagraphs.get(section.id)" :key="paragraphIndex">
+                <figure v-if="item.image" class="ps-report-inline-figure">
+                  <img v-if="inlineImageSrc(item.image.assetId)" :src="inlineImageSrc(item.image.assetId)" :alt="item.image.alt" loading="lazy" />
+                  <span v-else class="ps-report-inline-loading" role="status">配图加载中…</span>
+                  <figcaption>{{ item.image.alt }}</figcaption>
+                  <div v-if="!isReadOnly" class="ps-report-inline-actions">
+                    <el-button size="small" plain :disabled="!!imageRegenerating[item.image.assetId]" @click.stop="openImagePrompt(item.image)">重新生成</el-button>
+                  </div>
+                </figure>
+                <p v-else :class="{ 'ps-report-body-paragraph': isBodyParagraph(item.paragraph, section.title) }">
+                  <template v-for="(part, partIndex) in item.parts" :key="partIndex">
                     <sup v-if="part.citation" class="ps-report-citation" :data-citation-position="`${paragraphIndex}-${partIndex}`" :contenteditable="false">
                       <el-button class="ps-citation-trigger" :auto-insert-space="false" :aria-label="`查看引用 ${part.text}`" @click.stop="showCitation(part.text)">{{ part.text }}</el-button>
                     </sup>
                     <template v-else>{{ part.text }}</template>
                   </template>
+                  <el-button v-if="!isReadOnly && isBodyParagraph(item.paragraph, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, item.start, item.end)">重新生成此段</el-button>
                 </p>
               </template>
             </div>
@@ -119,7 +138,7 @@
     <el-dialog v-model="rewriteVisible" title="局部改写 · 预览后替换" width="min(1000px, 94vw)" :close-on-click-modal="!rewriteBusy" :close-on-press-escape="!rewriteBusy" :show-close="!rewriteBusy">
       <template v-if="rewriteDraft">
         <div class="ps-rewrite-controls">
-          <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong><el-tag effect="plain" :type="rewriteScope === 'section' ? 'primary' : 'success'" size="small">{{ rewriteScope === 'section' ? '改写整章' : `改写选中片段（${rewriteDraft.original.length} 字）` }}</el-tag></div>
+          <div class="ps-rewrite-target"><el-tag effect="plain" type="info" size="small">章节</el-tag><strong>{{ rewriteDraft.sectionTitle }}</strong><el-tag effect="plain" :type="rewriteScope === 'section' ? 'primary' : 'success'" size="small">{{ rewriteScope === 'section' ? '改写整章' : rewriteScope === 'paragraph' ? `重新生成该段（${rewriteDraft.original.length} 字）` : `改写选中片段（${rewriteDraft.original.length} 字）` }}</el-tag></div>
         </div>
         <p class="ps-rewrite-note"><el-icon><InfoFilled /></el-icon>仅处理所选内容，不会自动覆盖正文。请核对事实与引用，确认后再替换。</p>
         <div class="ps-rewrite-comparison">
@@ -155,6 +174,14 @@
       </template>
       <template #footer><el-button :disabled="rewriteBusy" @click="rewriteVisible = false">取消</el-button><el-button :loading="rewriteBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成' : '生成建议' }}</el-button><el-button type="primary" :disabled="rewriteBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></template>
     </el-dialog>
+    <el-dialog v-model="imagePromptVisible" title="重新生成配图" width="min(640px, 94vw)" :close-on-click-modal="!imagePromptBusy" :close-on-press-escape="!imagePromptBusy" :show-close="!imagePromptBusy">
+      <p class="ps-image-prompt-note"><el-icon><InfoFilled /></el-icon>修改提示词后将按新提示词重新生成这张图片，并自动更新正文中的图片与图注。</p>
+      <el-input v-model="imagePromptText" type="textarea" :rows="5" maxlength="4000" show-word-limit :disabled="imagePromptBusy || imagePromptLoading" placeholder="输入新的图片提示词" aria-label="图片提示词" />
+      <template #footer>
+        <el-button :disabled="imagePromptBusy" @click="imagePromptVisible = false">取消</el-button>
+        <el-button type="primary" :loading="imagePromptBusy" :disabled="imagePromptLoading || !imagePromptText.trim()" @click="submitImagePrompt">重新生成</el-button>
+      </template>
+    </el-dialog>
     <el-dialog v-if="isDigest" v-model="previewVisible" title="报告预览" width="880px"><div class="ps-preview-paper"><h1>{{ previewDocument.title }}</h1><template v-for="(section, index) in previewDocument.sections" :key="section.id || index"><h2>{{ index + 1 }}. {{ section.title }}</h2><p v-for="paragraph in String(section.content || '本章节暂无正文').split(/\n+/).filter(Boolean)" :key="paragraph" :class="{ 'ps-report-body-paragraph': isBodyParagraph(paragraph, section.title) }"><template v-for="(part, partIndex) in reportCitationParts(paragraph, section.title, previewDocument.citations?.length ?? citations.length)" :key="partIndex"><sup v-if="part.citation" class="ps-report-citation">{{ part.text }}</sup><template v-else>{{ part.text }}</template></template></p></template></div></el-dialog>
     </template>
   </div>
@@ -179,8 +206,8 @@ import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
 import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, CollectionTag, Delete, Download, Grid, InfoFilled, Link, Loading, MoreFilled, Picture, Plus, View, WarningFilled } from '@element-plus/icons-vue'
 import usePortalStore from '@/store/modules/portal'
 import ReportExportHistory from '../components/ReportExportHistory.vue'
-import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
-import { getReportImageBlob } from '@/api/pipeline/assets'
+import { createPipelineResearchReportExport, downloadPipelineResearchReportExport, exportPipelineResearchReport, finalizePipelineResearchReport, getPipelineResearchReport, getPipelineResearchReportDiagram, listPipelineResearchReportExports, updatePipelineResearchReport } from '@/api/pipeline/intelligence'
+import { getReportImageBlob, regenerateReportImagePrompt } from '@/api/pipeline/assets'
 
 const route = useRoute()
 const router = useRouter()
@@ -318,7 +345,7 @@ function openRewrite(section) {
   } catch (error) { ElMessage.warning(error.message) }
 }
 async function generateRewrite() {
-  if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value || !isEditing.value) return
+  if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value) return
   const draft = rewriteDraft.value
   const sequence = ++rewriteSequence
   // 保留右侧已有内容（可能是手动输入），只在拿到新结果后再覆盖。
@@ -336,7 +363,7 @@ async function generateRewrite() {
   } finally { if (sequence === rewriteSequence) rewriteBusy.value = false }
 }
 async function acceptRewrite() {
-  if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value || !isEditing.value) return
+  if (!rewriteDraft.value || rewriteBusy.value || isReadOnly.value) return
   try {
     if (String(report.value.id) !== rewriteDraft.value.reportId) throw new Error('报告已切换，建议未应用')
     applyRewriteDraft(sections.value, rewriteDraft.value, rewriteResult.value)
@@ -364,12 +391,229 @@ function inlineImageSrc(assetId) {
   }
   return ''
 }
+function refreshInlineImage(assetId) {
+  const key = String(assetId)
+  const old = inlineImageUrls.value[key]
+  if (old) URL.revokeObjectURL(old)
+  const next = { ...inlineImageUrls.value }
+  delete next[key]
+  inlineImageUrls.value = next
+  inlineImagePending.delete(key)
+  inlineImageSrc(key)
+}
+function parseContentBlocks(content) {
+  const text = String(content || '')
+  const blocks = []
+  const pattern = /[^\n]+/g
+  let match
+  while ((match = pattern.exec(text))) {
+    const raw = match[0]
+    const start = match.index
+    const end = start + raw.length
+    const image = raw.match(IMAGE_MARKER)
+    if (image) blocks.push({ type: 'image', raw, alt: image[1] || '配图', assetId: image[2], start, end })
+    else blocks.push({ type: 'text', raw, text: raw, start, end })
+  }
+  return blocks
+}
+function serializeBlocks(blocks) {
+  return blocks.map(block => (block.type === 'image' ? block.raw : block.text)).join('\n\n')
+}
+function sectionBlocks(section) { return parseContentBlocks(section?.content) }
+function refreshWordCount(section) {
+  if (section) section.words = String(section.content || '').length
+  wordCount.value = sections.value.reduce((sum, item) => sum + Number(item.words || 0), 0)
+}
+function updateBlockContent(event, section, blockIndex) {
+  if (isReadOnly.value || event.isComposing) return
+  const blocks = parseContentBlocks(section.content)
+  const block = blocks[blockIndex]
+  if (!block || block.type !== 'text') return
+  block.text = String(event.currentTarget.innerText || '').trim()
+  section.content = serializeBlocks(blocks)
+  refreshWordCount(section)
+  markSaving()
+}
+function insertBlockBreak(event, section, blockIndex) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) return
+  if (isReadOnly.value) return
+  event.preventDefault()
+  const element = event.currentTarget
+  const text = String(element.innerText || '').replace(/\n+$/, '')
+  const selection = window.getSelection?.()
+  let offset = text.length
+  if (selection?.rangeCount) {
+    const range = selection.getRangeAt(0)
+    if (element.contains(range.startContainer)) {
+      const before = document.createRange()
+      before.selectNodeContents(element)
+      before.setEnd(range.startContainer, range.startOffset)
+      offset = Math.min(text.length, before.toString().length)
+    }
+  }
+  const blocks = parseContentBlocks(section.content)
+  const block = blocks[blockIndex]
+  if (!block || block.type !== 'text') return
+  block.text = text.slice(0, offset).trimEnd()
+  block.raw = block.text
+  blocks.splice(blockIndex + 1, 0, { type: 'text', raw: '', text: text.slice(offset).trimStart(), start: 0, end: 0 })
+  section.content = serializeBlocks(blocks)
+  refreshWordCount(section)
+  markSaving()
+  nextTick(() => {
+    const body = sectionBodies.get(section.id)
+    const next = body?.querySelector(`[data-block-index="${blockIndex + 1}"]`)
+    if (!next) return
+    next.focus()
+    const range = document.createRange()
+    range.selectNodeContents(next)
+    range.collapse(true)
+    const current = window.getSelection?.()
+    current?.removeAllRanges()
+    current?.addRange(range)
+  })
+}
+function syncEditedBlocks(section) {
+  const body = sectionBodies.get(section.id)
+  const blocks = parseContentBlocks(section.content)
+  if (body) {
+    body.querySelectorAll('[data-block-index]').forEach(element => {
+      const index = Number(element.dataset.blockIndex)
+      const block = blocks[index]
+      if (block && block.type === 'text') block.text = String(element.innerText || '').trim()
+    })
+    section.content = serializeBlocks(blocks)
+  }
+  refreshWordCount(section)
+  markSaving()
+}
+const imagePromptVisible = ref(false)
+const imagePromptAssetId = ref('')
+const imagePromptText = ref('')
+const imagePromptBusy = ref(false)
+const imagePromptLoading = ref(false)
+const imageRegenerating = ref({})
+const imagePollTimers = new Map()
+async function openImagePrompt(image) {
+  if (isReadOnly.value) return
+  imagePromptAssetId.value = String(image.assetId)
+  imagePromptText.value = ''
+  imagePromptLoading.value = true
+  imagePromptVisible.value = true
+  try {
+    const res = await getPipelineResearchReportDiagram(String(report.value.id))
+    const row = (res.data?.images || []).find(item => String(item.id) === String(image.assetId))
+    imagePromptText.value = row?.prompt || ''
+  } catch (error) {
+    ElMessage.error(error?.msg || error?.message || '读取图片提示词失败')
+  } finally {
+    imagePromptLoading.value = false
+  }
+}
+async function submitImagePrompt() {
+  if (imagePromptBusy.value) return
+  const prompt = String(imagePromptText.value || '').trim()
+  if (!prompt) { ElMessage.warning('提示词不能为空'); return }
+  imagePromptBusy.value = true
+  try {
+    await regenerateReportImagePrompt(imagePromptAssetId.value, prompt)
+    imagePromptVisible.value = false
+    ElMessage.success('已提交重新生成，完成后自动刷新图片')
+    watchImageRegeneration(imagePromptAssetId.value)
+  } catch (error) {
+    ElMessage.error(error?.msg || error?.message || '重新生成失败，请重试')
+  } finally {
+    imagePromptBusy.value = false
+  }
+}
+function stopImagePolling(key) {
+  clearTimeout(imagePollTimers.get(key))
+  imagePollTimers.delete(key)
+}
+function watchImageRegeneration(assetId) {
+  const key = String(assetId)
+  stopImagePolling(key)
+  imageRegenerating.value = { ...imageRegenerating.value, [key]: true }
+  const startedAt = Date.now()
+  const tick = async () => {
+    if (editorDisposed) return
+    try {
+      const res = await getPipelineResearchReportDiagram(String(report.value.id))
+      const row = (res.data?.images || []).find(item => String(item.id) === key)
+      if (row?.status === 'completed') {
+        stopImagePolling(key)
+        imageRegenerating.value = { ...imageRegenerating.value, [key]: false }
+        refreshInlineImage(key)
+        syncInlineImageCaption(key, row.caption)
+        ElMessage.success('配图已重新生成')
+        return
+      }
+      if (row?.status === 'failed') {
+        stopImagePolling(key)
+        imageRegenerating.value = { ...imageRegenerating.value, [key]: false }
+        ElMessage.error(row.error || '图片重新生成失败，请稍后重试')
+        return
+      }
+    } catch { /* 继续轮询 */ }
+    if (Date.now() - startedAt > 180000) {
+      stopImagePolling(key)
+      imageRegenerating.value = { ...imageRegenerating.value, [key]: false }
+      ElMessage.warning('配图仍在生成中，请稍后刷新查看')
+      return
+    }
+    imagePollTimers.set(key, setTimeout(tick, 3000))
+  }
+  imagePollTimers.set(key, setTimeout(tick, 3000))
+}
+function syncInlineImageCaption(assetId, caption) {
+  const clean = String(caption || '').trim()
+  if (!clean) return
+  const markerId = `asset:${assetId}`
+  for (const section of sections.value) {
+    const content = String(section.content || '')
+    if (!content.includes(markerId)) continue
+    const pattern = new RegExp(`!\\[([^\\]]*)\\]\\(${markerId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)`)
+    const next = content.replace(pattern, (full, alt) => {
+      const prefix = /^图\d+\s+/.exec(alt || '')?.[0] || ''
+      return `![${prefix}${clean}](${markerId})`
+    })
+    if (next !== content) {
+      section.content = next
+      refreshWordCount(section)
+      markSaving()
+    }
+  }
+}
+function buildRangeDraft(section, start, end) {
+  const content = String(section.content || '')
+  let s = Math.max(0, Number(start) || 0)
+  let e = Math.min(content.length, Number(end) || 0)
+  while (s < e && /\s/.test(content[s])) s += 1
+  while (e > s && /\s/.test(content[e - 1])) e -= 1
+  const original = content.slice(s, e)
+  if (!original.trim()) throw new Error('该段落暂无正文，无法重新生成')
+  if (original.length > 20000) throw new Error('请选择不超过 20000 字的正文片段')
+  return { sectionId: String(section.id), sectionTitle: section.title, content, original, start: s, end: e }
+}
+function openRangeRewrite(section, start, end) {
+  if (isReadOnly.value || rewriteBusy.value) return
+  try {
+    if (!isBodyParagraph('', section.title)) throw new Error('参考资料不参与改写')
+    const draft = buildRangeDraft(section, start, end)
+    rewriteDraft.value = { ...draft, reportId: String(report.value.id) }
+    rewriteScope.value = 'paragraph'
+    rewriteError.value = ''
+    rewriteResult.value = ''
+    rewriteVisible.value = true
+  } catch (error) {
+    ElMessage.warning(error.message)
+  }
+}
 const bodyParagraphs = computed(() => new Map(sections.value.map(section => [
   section.id,
-  String(section.content || '').split(/\n+/).filter(Boolean).map(paragraph => {
-    const image = paragraph.match(IMAGE_MARKER)
-    if (image) return { paragraph, parts: [], image: { alt: image[1] || '配图', assetId: image[2] } }
-    return { paragraph, parts: reportCitationParts(paragraph, section.title, citations.value.length) }
+  parseContentBlocks(section.content).map(block => {
+    if (block.type === 'image') return { paragraph: block.raw, parts: [], start: block.start, end: block.end, image: { alt: block.alt, assetId: block.assetId } }
+    return { paragraph: block.text, parts: reportCitationParts(block.text, section.title, citations.value.length), start: block.start, end: block.end }
   })
 ])))
 const citationCards = computed(() => {
@@ -564,7 +808,7 @@ function applyFormat(tool) {
   const selectedSection = selection?.rangeCount && sections.value.find(section => sectionBodies.get(section.id)?.contains(selection.anchorNode))
   if (selectedText && selectedSection && document.execCommand?.('insertText', false, formatText(selectedText, tool))) {
     activateSection(selectedSection.id)
-    updateSectionContent({ currentTarget: sectionBodies.get(selectedSection.id) }, selectedSection)
+    syncEditedBlocks(selectedSection)
     return
   }
   currentSection.value.content = formatText(currentSection.value.content, tool)
@@ -759,6 +1003,8 @@ onBeforeRouteLeave(protectUnsavedChanges)
 onBeforeRouteUpdate(protectUnsavedChanges)
 onBeforeUnmount(() => {
   clearLocatedCitation()
+  for (const timer of imagePollTimers.values()) clearTimeout(timer)
+  imagePollTimers.clear()
   editorDisposed = true
   rewriteSequence += 1
   reportLoadSequence += 1
@@ -900,5 +1146,11 @@ onBeforeUnmount(() => {
 .ps-report-inline-figure { margin: 18px 0 20px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .ps-report-inline-figure img { max-width: 100%; border-radius: 10px; border: 1px solid var(--ps-line, #e5e7eb); box-shadow: 0 2px 10px rgba(15, 23, 42, .06); }
 .ps-report-inline-figure figcaption { color: var(--ps-muted, #526277); font-size: 12px; line-height: 1.6; text-align: center; }
+.ps-report-inline-actions { display: flex; justify-content: center; gap: 8px; }
+.ps-report-block-wrap { display: flex; align-items: flex-start; gap: 6px; }
+.ps-report-editable-paragraph { flex: 1; min-width: 0; white-space: pre-wrap; outline: none; }
+.ps-paragraph-regenerate { flex-shrink: 0; opacity: .55; }
+.ps-paragraph-regenerate:hover, .ps-paragraph-regenerate:focus-visible { opacity: 1; }
+.ps-image-prompt-note { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 10px; color: var(--ps-muted); font-size: 13px; line-height: 1.6; }
 .ps-report-inline-loading { display: inline-flex; align-items: center; justify-content: center; width: min(100%, 520px); height: 180px; border-radius: 10px; background: var(--el-fill-color-lighter, #f5f7fa); color: var(--ps-muted, #526277); font-size: 13px; }
 </style>
