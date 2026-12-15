@@ -187,7 +187,7 @@
       <template #footer><div class="ps-rewrite-footer"><el-button :disabled="rewriteBusy || rewriteAdviceBusy" @click="rewriteVisible = false">取消</el-button><el-button :type="!rewriteAdviceReady && !rewriteResult ? 'primary' : undefined" :loading="rewriteAdviceBusy" :disabled="rewriteBusy" @click="generateRewriteAdvice">{{ rewriteAdviceReady ? '重新生成建议' : '生成建议' }}</el-button><el-button :type="rewriteAdviceReady && !rewriteResult ? 'primary' : undefined" :loading="rewriteBusy" :disabled="rewriteAdviceBusy" @click="generateRewrite">{{ rewriteResult ? '重新生成改写稿' : '生成改写稿' }}</el-button><el-button type="primary" :disabled="rewriteBusy || rewriteAdviceBusy || !rewriteResult" @click="acceptRewrite">确认替换</el-button></div></template>
     </el-dialog>
     <el-dialog v-model="imagePromptVisible" title="重新生成配图" width="min(640px, 94vw)" :close-on-click-modal="!imagePromptBusy" :close-on-press-escape="!imagePromptBusy" :show-close="!imagePromptBusy">
-      <p class="ps-image-prompt-note"><el-icon><InfoFilled /></el-icon>修改提示词后将按新提示词重新生成这张图片，并自动更新正文中的图片与图注。</p>
+      <p class="ps-image-prompt-note"><el-icon><InfoFilled /></el-icon>修改提示词后将按新提示词重新生成这张图片（统一为真实摄影照片风格，不生成卡通/动画插画），并自动更新正文中的图片与图注。</p>
       <el-input v-model="imagePromptText" type="textarea" :rows="5" maxlength="4000" show-word-limit :disabled="imagePromptBusy || imagePromptLoading" placeholder="输入新的图片提示词" aria-label="图片提示词" />
       <template #footer>
         <el-button :disabled="imagePromptBusy" @click="imagePromptVisible = false">取消</el-button>

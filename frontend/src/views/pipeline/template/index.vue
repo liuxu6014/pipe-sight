@@ -156,7 +156,7 @@
             <el-input-number v-model="form.imageConfig.count" :min="1" :max="10" />
           </el-form-item>
           <el-form-item v-if="form.purpose === 'research' && form.imageConfig.enabled" label="图片生成提示词">
-            <el-input v-model="form.imageConfig.prompt" type="textarea" :rows="3" placeholder="填写配图内容和风格要求" />
+            <el-input v-model="form.imageConfig.prompt" type="textarea" :rows="3" placeholder="填写配图要展示的真实场景或内容；系统会统一按写实摄影风格生成，不生成卡通/动画插画" />
           </el-form-item>
         </section>
 

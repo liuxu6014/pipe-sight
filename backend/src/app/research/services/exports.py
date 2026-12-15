@@ -126,6 +126,18 @@ class ResearchReportExportService:
             sections.append((current_title, '\n'.join(current_lines)))
         return sections
 
+    IMAGE_REALISTIC_STYLE = (
+        '真实摄影照片风格，模拟真实现场场景，写实照片质感，自然光影，真实材质与细节，专业纪实摄影，'
+        '非卡通，非动画，非插画，非扁平信息图，不出现文字、水印或标志'
+    )
+
+    @classmethod
+    def _realistic_image_prompt(cls, prompt: str) -> str:
+        text = str(prompt or '').strip()
+        if not text or '真实摄影照片风格' in text:
+            return text
+        return text if text.endswith(('。', '.', '；', ';')) else f'{text}。' + cls.IMAGE_REALISTIC_STYLE
+
     @classmethod
     async def queue_images(cls, db, job, report) -> None:
         # 情报简报（日报/周报/月报）不生成配图。
@@ -146,7 +158,8 @@ class ResearchReportExportService:
             section_title, section_text = sections[index % len(sections)] if sections else ('', '')
             excerpt = section_text[:400].strip()
             base_prompt = str(config.get('prompt') or report.title)
-            prompt = f'{base_prompt}\n本节内容：{excerpt}' if excerpt else base_prompt
+            subject = f'{base_prompt}\n本节内容：{excerpt}' if excerpt else base_prompt
+            prompt = cls._realistic_image_prompt(subject)
             row = PipelineReportAsset(
                 report_id=report.id,
                 task_id=job.id,
@@ -198,11 +211,15 @@ class ResearchReportExportService:
 
                             content = await render_mindmap_png(row.config_snapshot['structure'])
                         else:
+                            prompt = row.prompt
+                            if (row.config_snapshot or {}).get('kind') not in {'concept', 'mindmap'}:
+                                # 所有正文配图统一强制写实摄影风格，避免模板/手动提示词生成卡通动画插画。
+                                prompt = cls._realistic_image_prompt(prompt)
                             content = await ModelGateway.call(
                                 db,
                                 row.config_snapshot['model'],
                                 capability='image_generate',
-                                prompt=row.prompt,
+                                prompt=prompt,
                                 request_id=row.id,
                                 task_id=row.task_id,
                             )
