@@ -8,7 +8,7 @@ from uuid import uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from apscheduler.triggers.cron import CronTrigger
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.business_ids import parse_business_id, wire_id
 from app.business_time import audit_now, format_business_time
@@ -369,6 +369,35 @@ class IntelligenceSourceService:
         )
         return run_dict(run)
 
+    @staticmethod
+    async def _last_collected_at(db, source_ids: list[int]) -> dict[int, datetime]:
+        """每个来源最近一次内容入库时间：取 news/papers 的 created_at 较大者。"""
+        if not source_ids:
+            return {}
+        from app.intelligence.models.content import PipelineArticle, PipelinePaper  # noqa: PLC0415
+
+        article_max = (
+            await db.execute(
+                select(PipelineArticle.source_id, func.max(PipelineArticle.created_at))
+                .where(PipelineArticle.source_id.in_(source_ids))
+                .group_by(PipelineArticle.source_id)
+            )
+        ).all()
+        paper_max = (
+            await db.execute(
+                select(PipelinePaper.source_id, func.max(PipelinePaper.created_at))
+                .where(PipelinePaper.source_id.in_(source_ids))
+                .group_by(PipelinePaper.source_id)
+            )
+        ).all()
+        result: dict[int, datetime] = {}
+        for source_id, collected_at in article_max:
+            result[source_id] = collected_at
+        for source_id, collected_at in paper_max:
+            if source_id not in result or (collected_at is not None and collected_at > result[source_id]):
+                result[source_id] = collected_at
+        return result
+
     @classmethod
     async def list_sources(cls, db, *, date_formatter=None) -> dict:
         rows = list(
@@ -380,8 +409,12 @@ class IntelligenceSourceService:
             .scalars()
             .all()
         )
+        last_collected = await cls._last_collected_at(db, [row.id for row in rows])
         return {
-            'rows': [cls.source_dict(row, date_formatter) for row in rows],
+            'rows': [
+                {**cls.source_dict(row, date_formatter), 'lastRunAt': format_business_time(last_collected.get(row.id)) or None}
+                for row in rows
+            ],
             'total': len(rows),
             'message': '' if rows else '尚未配置采集来源，请先新增来源并选择已注册的采集适配器',
         }
