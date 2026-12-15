@@ -500,6 +500,8 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
     sem = asyncio.Semaphore(CONCURRENT_CHUNKS)
     # 每个 (partition, offset) 的处理失败重试计数：有界重试，耗尽后丢弃并提交 offset。
     retry_count: dict[tuple[int, int], int] = {}
+    # 失败消息内存重试队列：不回退分区 offset，避免单条失败阻塞后续消息和提交。
+    retry_queue: list[Any] = []
     try:
         while not stop_event.is_set():
             try:
@@ -522,48 +524,47 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
 
             gathered = await asyncio.gather(*(_run(c) for c in chunks), return_exceptions=True)
 
-            # 汇总每个分区的 {offset: outcome}
+            # 汇总每个分区的 {offset: outcome}，失败消息进入内存重试队列（不回退 offset）。
             by_partition: dict[int, dict[int, str]] = {}
+            next_retry: list[Any] = []
             for chunk, res in zip(chunks, gathered):
                 if isinstance(res, BaseException):
                     for msg in chunk:
+                        key = (msg.partition, msg.offset)
+                        stats['errors'] += 1
                         by_partition.setdefault(msg.partition, {})[msg.offset] = 'error'
+                        retry_count[key] = retry_count.get(key, 0) + 1
+                        if retry_count[key] <= MAX_PROCESS_RETRIES:
+                            next_retry.append(msg)
+                        else:
+                            retry_count.pop(key, None)
                     continue
                 for msg, outcome in res:
+                    key = (msg.partition, msg.offset)
                     stats['received'] += 1
                     if outcome == 'inserted':
                         stats['inserted'] += 1
+                        retry_count.pop(key, None)
                     elif outcome == 'skipped':
                         stats['skipped'] += 1
+                        retry_count.pop(key, None)
                     else:
                         stats['errors'] += 1
+                        retry_count[key] = retry_count.get(key, 0) + 1
+                        if retry_count[key] <= MAX_PROCESS_RETRIES:
+                            next_retry.append(msg)
+                        else:
+                            retry_count.pop(key, None)
                     by_partition.setdefault(msg.partition, {})[msg.offset] = outcome
 
-            # 每个分区按 offset 顺序求「连续可提交前缀」；error 处做有界重试：
-            # 未耗尽则 seek 回退重试，已耗尽则视为丢弃（提交 offset 越过它），避免单条卡死分区。
+            # 本批所有 offset 均已有明确结果（失败消息已转入内存重试队列，耗尽则丢弃），
+            # 直接提交到各分区本批最大 offset+1，不再因单条失败 seek 回退阻塞整个分区。
             commit_targets: dict[TopicPartition, int] = {}
             for partition, offmap in by_partition.items():
+                if not offmap:
+                    continue
                 tp = TopicPartition(KafkaConfig.kafka_topic, partition)
-                last_ok: int | None = None
-                first_err: int | None = None
-                for off in sorted(offmap):
-                    key = (partition, off)
-                    if offmap[off] in ('inserted', 'skipped'):
-                        last_ok = off + 1
-                        retry_count.pop(key, None)
-                        continue
-                    # error
-                    if retry_count.get(key, 0) >= MAX_PROCESS_RETRIES:
-                        retry_count.pop(key, None)
-                        last_ok = off + 1
-                        continue
-                    retry_count[key] = retry_count.get(key, 0) + 1
-                    first_err = off
-                    break
-                if last_ok is not None:
-                    commit_targets[tp] = last_ok
-                if first_err is not None and not args.dry_run:
-                    consumer.seek(tp, first_err)
+                commit_targets[tp] = max(offmap) + 1
 
             if commit_targets and not args.dry_run:
                 try:
@@ -572,6 +573,43 @@ async def _consume_once(stop_event: asyncio.Event, args) -> None:
                     )
                 except Exception as exc:
                     logger.warning('提交 offset 失败：%s', exc)
+
+            # 处理上一轮失败的消息（内存重试，小批量并发）；再次失败进入下一轮队列。
+            pending_retry, retry_queue = retry_queue, []
+            if pending_retry:
+                retry_chunks = [
+                    pending_retry[i : i + PROCESS_BATCH_SIZE] for i in range(0, len(pending_retry), PROCESS_BATCH_SIZE)
+                ]
+                retry_gathered = await asyncio.gather(*(_run(c) for c in retry_chunks), return_exceptions=True)
+                for chunk, res in zip(retry_chunks, retry_gathered):
+                    if isinstance(res, BaseException):
+                        for msg in chunk:
+                            key = (msg.partition, msg.offset)
+                            stats['errors'] += 1
+                            retry_count[key] = retry_count.get(key, 0) + 1
+                            if retry_count[key] <= MAX_PROCESS_RETRIES:
+                                retry_queue.append(msg)
+                            else:
+                                retry_count.pop(key, None)
+                        continue
+                    for msg, outcome in res:
+                        key = (msg.partition, msg.offset)
+                        stats['received'] += 1
+                        if outcome == 'inserted':
+                            stats['inserted'] += 1
+                            retry_count.pop(key, None)
+                        elif outcome == 'skipped':
+                            stats['skipped'] += 1
+                            retry_count.pop(key, None)
+                        else:
+                            stats['errors'] += 1
+                            retry_count[key] = retry_count.get(key, 0) + 1
+                            if retry_count[key] <= MAX_PROCESS_RETRIES:
+                                retry_queue.append(msg)
+                            else:
+                                retry_count.pop(key, None)
+            # 把本轮新失败的消息并入下一轮重试队列
+            retry_queue.extend(next_retry)
 
             if args.limit and stats['received'] >= args.limit:
                 stop_event.set()
