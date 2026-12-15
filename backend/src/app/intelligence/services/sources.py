@@ -420,6 +420,24 @@ class IntelligenceSourceService:
         }
 
     @staticmethod
+    async def list_paper_journals(db) -> dict:
+        """返回论文库中全部期刊及论文数量，按论文数倒序排列。"""
+        from app.intelligence.models.content import PipelinePaper  # noqa: PLC0415
+
+        journal_name = func.trim(PipelinePaper.journal).label('journal_name')
+        paper_count = func.count(PipelinePaper.id).label('paper_count')
+        rows = (
+            await db.execute(
+                select(journal_name, paper_count)
+                .where(PipelinePaper.journal.is_not(None), func.trim(PipelinePaper.journal) != '')
+                .group_by(journal_name)
+                .order_by(paper_count.desc(), journal_name.asc())
+            )
+        ).all()
+        items = [{'name': name, 'count': int(count)} for name, count in rows]
+        return {'rows': items, 'total': len(items), 'paperTotal': sum(item['count'] for item in items)}
+
+    @staticmethod
     async def get_collection_run_detail(db, run_id) -> dict:
         run = await CollectionRepository.run(db, run_id)
         source = await CollectionRepository.source(db, run.source_id)

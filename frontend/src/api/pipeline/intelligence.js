@@ -82,6 +82,13 @@ export function listPipelineSources() {
   })
 }
 
+export function listPipelinePaperJournals() {
+  return request({
+    url: '/pipeline/sources/journals',
+    method: 'get'
+  })
+}
+
 export function createPipelineSource(data) {
   return request({
     url: '/pipeline/sources',

@@ -16,33 +16,50 @@
       <template #default><el-button class="source-retry" @click="loadSources">重新加载</el-button></template>
     </el-alert>
     <el-card v-else shadow="never" class="source-list-card ws-list-panel">
-      <el-table ref="sourceTable" v-loading="loading" :data="pagedRows" row-key="id" height="100%" class="source-table" aria-label="数据源列表" :aria-busy="loading" :empty-text="loading ? '正在加载数据源…' : activeType === 'all' ? '暂无数据源' : `暂无${typeText(activeType)}来源`">
-        <el-table-column prop="name" label="数据源名称" min-width="280" align="left">
-          <template #default="{ row }"><strong class="source-name">{{ row.name }}</strong></template>
-        </el-table-column>
-        <el-table-column label="来源类型" width="120" align="center">
-          <template #default="{ row }"><el-tag :type="typeTag(sourceType(row))" effect="light">{{ typeText(sourceType(row)) }}</el-tag></template>
-        </el-table-column>
-        <el-table-column label="采集频率" width="180" align="center">
-          <template #default="{ row }">
-            <span v-if="!isExternalSource(row)">{{ sourceFrequencyText(sourceCron(row)) }}</span>
-            <span v-else class="source-cell-empty">—</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="最后采集" width="180" align="center">
-          <template #default="{ row }">{{ formatBusinessTime(row.lastRunAt ?? row.last_run_at) || '—' }}</template>
-        </el-table-column>
-        <el-table-column label="是否启用" width="230" align="center">
-          <template #default="{ row }">
-            <div class="source-list-actions" role="group" :aria-label="`${row.name}操作`">
-              <el-button v-if="canSourceSave && !isExternalSource(row)" plain type="primary" :disabled="busy" @click="openEditDialog(row)">编辑</el-button>
-              <el-button v-if="canSourceSave && !isExternalSource(row)" plain type="danger" :disabled="busy" @click="removeSource(row)">删除</el-button>
-              <el-switch :model-value="sourceEnabled(row)" :disabled="!canSourceSave || busy" :loading="pendingSourceId === row.id" :aria-label="`${row.name}采集开关`" @change="toggleSource(row)" />
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
-      <pagination v-model:page="page" v-model:limit="pageSize" :total="filteredRows.length" :auto-scroll="false" class="source-pagination" />
+      <template v-if="activeType === 'paper'">
+        <div class="journal-toolbar">
+          <el-input v-model="journalKeyword" clearable :prefix-icon="Search" placeholder="搜索期刊名称" aria-label="搜索期刊名称" class="journal-search" />
+          <span class="journal-summary">共 <strong>{{ journals.length }}</strong> 种期刊，<strong>{{ journalPaperTotal }}</strong> 篇论文</span>
+        </div>
+        <el-alert v-if="journalError" :title="journalError" type="warning" show-icon :closable="false" class="journal-error">
+          <template #default><el-button class="source-retry" @click="loadJournals">重新加载</el-button></template>
+        </el-alert>
+        <el-table v-loading="journalLoading" :data="pagedJournals" row-key="name" height="100%" class="source-table journal-table" aria-label="期刊列表" :aria-busy="journalLoading" :empty-text="journalLoading ? '正在加载期刊…' : journalKeyword.trim() ? '没有匹配的期刊' : '暂无论文期刊数据'">
+          <el-table-column type="index" label="序号" width="80" align="center" :index="journalRowIndex" />
+          <el-table-column prop="name" label="期刊名称" min-width="360" align="left" show-overflow-tooltip />
+          <el-table-column prop="count" label="论文数" width="140" align="center" />
+        </el-table>
+        <pagination v-model:page="journalPage" v-model:limit="journalPageSize" :total="filteredJournals.length" :auto-scroll="false" class="source-pagination" />
+      </template>
+      <template v-else>
+        <el-table ref="sourceTable" v-loading="loading" :data="pagedRows" row-key="id" height="100%" class="source-table" aria-label="数据源列表" :aria-busy="loading" :empty-text="loading ? '正在加载数据源…' : activeType === 'all' ? '暂无数据源' : `暂无${typeText(activeType)}来源`">
+          <el-table-column prop="name" label="数据源名称" min-width="280" align="left">
+            <template #default="{ row }"><strong class="source-name">{{ row.name }}</strong></template>
+          </el-table-column>
+          <el-table-column label="来源类型" width="120" align="center">
+            <template #default="{ row }"><el-tag :type="typeTag(sourceType(row))" effect="light">{{ typeText(sourceType(row)) }}</el-tag></template>
+          </el-table-column>
+          <el-table-column label="采集频率" width="180" align="center">
+            <template #default="{ row }">
+              <span v-if="!isExternalSource(row)">{{ sourceFrequencyText(sourceCron(row)) }}</span>
+              <span v-else class="source-cell-empty">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="最后采集" width="180" align="center">
+            <template #default="{ row }">{{ formatBusinessTime(row.lastRunAt ?? row.last_run_at) || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="是否启用" width="230" align="center">
+            <template #default="{ row }">
+              <div class="source-list-actions" role="group" :aria-label="`${row.name}操作`">
+                <el-button v-if="canSourceSave && !isExternalSource(row)" plain type="primary" :disabled="busy" @click="openEditDialog(row)">编辑</el-button>
+                <el-button v-if="canSourceSave && !isExternalSource(row)" plain type="danger" :disabled="busy" @click="removeSource(row)">删除</el-button>
+                <el-switch :model-value="sourceEnabled(row)" :disabled="!canSourceSave || busy" :loading="pendingSourceId === row.id" :aria-label="`${row.name}采集开关`" @change="toggleSource(row)" />
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+        <pagination v-model:page="page" v-model:limit="pageSize" :total="filteredRows.length" :auto-scroll="false" class="source-pagination" />
+      </template>
     </el-card>
 
     <el-dialog v-model="dialogVisible" :title="editingSource ? (editDetails ? '编辑数据源' : '设置采集频率') : '新增数据源'" width="min(520px, calc(100vw - 32px))" :close-on-click-modal="!saving" :close-on-press-escape="!saving" :show-close="!saving" destroy-on-close>
@@ -94,8 +111,8 @@
 import { formatBusinessTime } from '@/utils/portal/businessTime'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus } from '@element-plus/icons-vue'
-import { createPipelineSource, deletePipelineSource, listPipelineSources, setPipelineSourceEnabled, updatePipelineSource } from '@/api/pipeline/intelligence'
+import { Plus, Search } from '@element-plus/icons-vue'
+import { createPipelineSource, deletePipelineSource, listPipelinePaperJournals, listPipelineSources, setPipelineSourceEnabled, updatePipelineSource } from '@/api/pipeline/intelligence'
 import { sourceEnabled } from '@/utils/pipeline/compactContract'
 import { checkPermi } from '@/utils/permission'
 import { configuredSourcePayload, existingSourcePayload, sourceCron, sourceFrequency, sourceFrequencyText, sourceIntervalChoices, sourceIntervalCron } from '@/utils/pipeline/sourceManagement'
@@ -129,9 +146,27 @@ function sourceType(source) {
 }
 const sourceTypeOptions = computed(() => [
   { value: 'all', label: `全部（${rows.value.length}）` },
-  ...['paper', 'website', 'wechat'].map(type => ({ value: type, label: `${typeText(type)}（${rows.value.filter(row => sourceType(row) === type).length}）` }))
+  { value: 'paper', label: `论文（${journals.value.length} 种期刊）` },
+  ...['website', 'wechat'].map(type => ({ value: type, label: `${typeText(type)}（${rows.value.filter(row => sourceType(row) === type).length}）` }))
 ])
 const filteredRows = computed(() => activeType.value === 'all' ? rows.value : rows.value.filter(row => sourceType(row) === activeType.value))
+const journals = ref([])
+const journalLoading = ref(false)
+const journalError = ref('')
+const journalKeyword = ref('')
+const journalPage = ref(1)
+const journalPageSize = ref(20)
+const journalPaperTotal = computed(() => journals.value.reduce((sum, item) => sum + Number(item.count || 0), 0))
+const filteredJournals = computed(() => {
+  const keyword = journalKeyword.value.trim().toLowerCase()
+  return keyword ? journals.value.filter(item => String(item.name || '').toLowerCase().includes(keyword)) : journals.value
+})
+const pagedJournals = computed(() => filteredJournals.value.slice((journalPage.value - 1) * journalPageSize.value, journalPage.value * journalPageSize.value))
+function journalRowIndex(index) { return (journalPage.value - 1) * journalPageSize.value + index + 1 }
+watch([journalKeyword, journalPageSize], () => { journalPage.value = 1 })
+watch(() => filteredJournals.value.length, total => {
+  journalPage.value = Math.min(journalPage.value, Math.max(1, Math.ceil(total / journalPageSize.value)))
+})
 const sourceTable = ref(null)
 const page = ref(1)
 const pageSize = ref(10)
@@ -163,6 +198,21 @@ async function loadSources() {
     sourceError.value = error?.msg || error?.message || '数据源列表暂时无法加载，请检查服务后重试'
   } finally {
     loading.value = false
+  }
+}
+async function loadJournals() {
+  if (!canSourceList.value) { journalError.value = '暂无数据源列表查看权限'; return }
+  journalLoading.value = true
+  journalError.value = ''
+  try {
+    const res = await listPipelinePaperJournals()
+    if (!Array.isArray(res.data?.rows)) throw new Error('期刊列表响应格式异常，请重试')
+    journals.value = res.data.rows
+  } catch (error) {
+    journals.value = []
+    journalError.value = error?.msg || error?.message || '期刊列表暂时无法加载，请检查服务后重试'
+  } finally {
+    journalLoading.value = false
   }
 }
 
@@ -256,7 +306,7 @@ async function removeSource(source) {
   }
 }
 
-onMounted(loadSources)
+onMounted(() => { loadSources(); loadJournals() })
 </script>
 
 <style scoped>
@@ -267,6 +317,11 @@ onMounted(loadSources)
 .source-type-filter { align-self: flex-start; max-width: 100%; }
 .source-type-filter :deep(.el-segmented__group) { flex-wrap: wrap; }
 .source-list-card :deep(.el-card__body) { padding: 0; }
+.journal-toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-bottom: 1px solid var(--el-border-color-lighter); flex-shrink: 0; }
+.journal-search { width: min(280px, 100%); }
+.journal-summary { color: var(--el-text-color-secondary); font-size: 13px; }
+.journal-summary strong { color: var(--el-text-color-primary); }
+.journal-error { margin: 12px 16px 0; width: auto; }
 .source-table { width: 100%; }
 .source-pagination { flex: 0 0 auto; margin: 0; padding: 12px 20px; border-top: 1px solid var(--el-border-color-lighter); }
 .source-pagination :deep(.el-pagination) { display: flex; flex-wrap: wrap; gap: 8px; }

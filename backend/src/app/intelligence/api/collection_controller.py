@@ -45,6 +45,11 @@ async def list_sources(request: Request, query_db: DB) -> Response:
     return await response(Sources.list_sources(query_db))
 
 
+@collection_controller.get('/sources/journals', dependencies=[UserInterfaceAuthDependency('pipeline:source:list')])
+async def list_paper_journals(request: Request, query_db: DB) -> Response:
+    return await response(Sources.list_paper_journals(query_db))
+
+
 @collection_controller.post('/sources', dependencies=[UserInterfaceAuthDependency('pipeline:source:save')])
 @Log(title='采集来源', business_type=BusinessType.INSERT, request_log_mode='summary', response_log_mode='summary')
 async def create_source(request: Request, payload: SourceSave, query_db: DB) -> Response:
