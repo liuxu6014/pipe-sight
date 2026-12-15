@@ -232,61 +232,69 @@ def _to_record(message: KafkaContentMessage) -> dict:
     }
 
 
+_source_lock = asyncio.Lock()
+
+
 async def _ensure_source(db, message: KafkaContentMessage, now) -> Any:
-    """幂等返回消息对应的 data_sources 行；首次出现时创建。"""
+    """幂等返回消息对应的 data_sources 行；首次出现时创建。
+
+    并发 chunk 可能同时为首见来源建档：用进程内锁串行化「查重 + 建档」，
+    建档后立即提交，避免多个 chunk 各自 INSERT 出同名重复来源。
+    """
     from app.intelligence.models.collection import PipelineSource  # noqa: PLC0415
 
-    source_type = CONTENT_TYPE_TO_SOURCE_TYPE[message.content_type]
-    if message.content_type == 'wechat' and message.source_bizid:
-        row = (
-            (
-                await db.execute(
-                    select(PipelineSource).where(
-                        PipelineSource.adapter == ADAPTER_KEY,
-                        PipelineSource.config['bizid'].astext == message.source_bizid,
+    async with _source_lock:
+        source_type = CONTENT_TYPE_TO_SOURCE_TYPE[message.content_type]
+        if message.content_type == 'wechat' and message.source_bizid:
+            row = (
+                (
+                    await db.execute(
+                        select(PipelineSource).where(
+                            PipelineSource.adapter == ADAPTER_KEY,
+                            PipelineSource.config['bizid'].astext == message.source_bizid,
+                        )
                     )
                 )
+                .scalars()
+                .first()
             )
-            .scalars()
-            .first()
-        )
-    else:
-        source_name = _canonical_source_name(message) or message.source_name
-        row = (
-            (
-                await db.execute(
-                    select(PipelineSource).where(
-                        PipelineSource.adapter == ADAPTER_KEY,
-                        PipelineSource.name == source_name,
-                        PipelineSource.type == source_type,
+        else:
+            source_name = _canonical_source_name(message) or message.source_name
+            row = (
+                (
+                    await db.execute(
+                        select(PipelineSource).where(
+                            PipelineSource.adapter == ADAPTER_KEY,
+                            PipelineSource.name == source_name,
+                            PipelineSource.type == source_type,
+                        )
                     )
                 )
+                .scalars()
+                .first()
             )
-            .scalars()
-            .first()
+        if row is not None:
+            return row
+        config: dict = {}
+        if message.source_bizid:
+            config = {'bizid': message.source_bizid, 'account': message.source_name}
+        source = PipelineSource(
+            name=(_canonical_source_name(message) or message.source_name or '未知来源')[:255],
+            type=source_type,
+            url=message.source_url,
+            adapter=ADAPTER_KEY,
+            cron=None,
+            timezone='Asia/Shanghai',
+            next_run_at=None,
+            config=config,
+            model_id=None,
+            is_enabled=True,
+            created_at=now,
+            updated_at=now,
         )
-    if row is not None:
-        return row
-    config: dict = {}
-    if message.source_bizid:
-        config = {'bizid': message.source_bizid, 'account': message.source_name}
-    source = PipelineSource(
-        name=(_canonical_source_name(message) or message.source_name or '未知来源')[:255],
-        type=source_type,
-        url=message.source_url,
-        adapter=ADAPTER_KEY,
-        cron=None,
-        timezone='Asia/Shanghai',
-        next_run_at=None,
-        config=config,
-        model_id=None,
-        is_enabled=True,
-        created_at=now,
-        updated_at=now,
-    )
-    db.add(source)
-    await db.flush()
-    return source
+        db.add(source)
+        await db.commit()
+        return source
 
 
 async def _filter_existing_records(db, groups: dict[str, dict], outcome_by_msg: dict[int, str]) -> None:
