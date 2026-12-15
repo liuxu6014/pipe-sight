@@ -62,7 +62,7 @@
             <div class="ps-section-heading"><h2 v-stable-caret :contenteditable="isEditing && !isReadOnly" aria-label="编辑章节标题" @input="updateSectionTitle($event, section)" @compositionend="updateSectionTitle($event, section)">{{ referenceDigest && !isEditing ? `${digestCategoryNumber(index + 1)}、${section.title}` : section.title }}</h2><div v-if="isEditing" class="ps-section-actions"><el-button v-if="isBodyParagraph('', section.title)" plain size="small" :disabled="isReadOnly || rewriteBusy" @click.stop="openRewrite(section)">改写本章</el-button><el-button :icon="ArrowUp" circle class="ps-ui-action" title="章节上移" aria-label="章节上移" :disabled="isReadOnly || index <= 0" @click.stop="moveSection(-1, section.id)" /><el-button :icon="ArrowDown" circle class="ps-ui-action" title="章节下移" aria-label="章节下移" :disabled="isReadOnly || index >= sections.length - 1" @click.stop="moveSection(1, section.id)" /><el-button :icon="Delete" circle class="ps-ui-action" title="删除章节" aria-label="删除章节" :disabled="isReadOnly || sections.length <= 1" @click.stop="removeSection(section.id)" /></div></div>
             <DigestSectionContent v-if="referenceDigest" :ref="el => setSectionBody(section.id, el?.$el)" v-model:content="section.content" :editable="isEditing && !isReadOnly" @update:content="section.words = section.content.length; wordCount = sections.reduce((sum, item) => sum + Number(item.words || 0), 0); markSaving()" />
             <div v-else-if="isEditing && !isReadOnly" key="editing" :ref="el => setSectionBody(section.id, el)" class="ps-report-section-body ps-report-section-editable" :aria-label="`${section.title}正文`">
-              <template v-for="(block, blockIndex) in sectionBlocks(section)" :key="blockIndex">
+              <template v-for="(block, blockIndex) in editSectionBlocks(section)" :key="blockIndex">
                 <figure v-if="block.type === 'image'" class="ps-report-inline-figure">
                   <img v-if="inlineImageSrc(block.assetId)" :src="inlineImageSrc(block.assetId)" :alt="block.alt" loading="lazy" />
                   <span v-else class="ps-report-inline-loading" role="status">配图加载中…</span>
@@ -409,6 +409,10 @@ function serializeBlocks(blocks) {
   return blocks.map(block => (block.type === 'image' ? block.raw : block.text)).join('\n\n')
 }
 function sectionBlocks(section) { return parseContentBlocks(section?.content) }
+function editSectionBlocks(section) {
+  const blocks = parseContentBlocks(section?.content)
+  return blocks.length ? blocks : [{ type: 'text', raw: '', text: '', start: 0, end: 0 }]
+}
 function refreshWordCount(section) {
   if (section) section.words = String(section.content || '').length
   wordCount.value = sections.value.reduce((sum, item) => sum + Number(item.words || 0), 0)
@@ -416,9 +420,15 @@ function refreshWordCount(section) {
 function updateBlockContent(event, section, blockIndex) {
   if (isReadOnly.value || event.isComposing) return
   const blocks = parseContentBlocks(section.content)
-  const block = blocks[blockIndex]
-  if (!block || block.type !== 'text') return
+  let block = blocks[blockIndex]
+  if (!block) {
+    if (blocks.length) return
+    block = { type: 'text', raw: '', text: '', start: 0, end: 0 }
+    blocks.push(block)
+  }
+  if (block.type !== 'text') return
   block.text = String(event.currentTarget.innerText || '').trim()
+  block.raw = ''
   section.content = serializeBlocks(blocks)
   refreshWordCount(section)
   markSaving()
@@ -441,8 +451,13 @@ function insertBlockBreak(event, section, blockIndex) {
     }
   }
   const blocks = parseContentBlocks(section.content)
-  const block = blocks[blockIndex]
-  if (!block || block.type !== 'text') return
+  let block = blocks[blockIndex]
+  if (!block) {
+    if (blocks.length) return
+    block = { type: 'text', raw: '', text: '', start: 0, end: 0 }
+    blocks.push(block)
+  }
+  if (block.type !== 'text') return
   block.text = text.slice(0, offset).trimEnd()
   block.raw = block.text
   blocks.splice(blockIndex + 1, 0, { type: 'text', raw: '', text: text.slice(offset).trimStart(), start: 0, end: 0 })
@@ -807,8 +822,8 @@ function formatText(value, tool) {
   if (tool === 'H2') return `## ${text.replace(/^#+\s*|\s*#+$/g, '')}`
   if (tool === 'B') return text.startsWith('**') && text.endsWith('**') ? text.slice(2, -2) : `**${text}**`
   if (tool === 'I') return text.startsWith('*') && text.endsWith('*') ? text.slice(1, -1) : `*${text}*`
-  if (tool === '•') return text.split(/\n+/).map(line => /^\s*[-*+]\s+/.test(line) ? line : `- ${line}`).join('\n')
-  if (tool === '1.') return text.split(/\n+/).map((line, index) => /^\s*\d+[.)]\s+/.test(line) ? line : `${index + 1}. ${line}`).join('\n')
+  if (tool === '•') return text.split(/\n+/).map(line => IMAGE_MARKER.test(line.trim()) || /^\s*[-*+]\s+/.test(line) ? line : `- ${line}`).join('\n')
+  if (tool === '1.') return text.split(/\n+/).map((line, index) => IMAGE_MARKER.test(line.trim()) || /^\s*\d+[.)]\s+/.test(line) ? line : `${index + 1}. ${line}`).join('\n')
   return text
 }
 function applyFormat(tool) {

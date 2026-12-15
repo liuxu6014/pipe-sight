@@ -1,4 +1,4 @@
-const references = text => [...String(text).matchAll(/\[(?:\d+|(?:article|paper|file):\d+)\]/g)].map(item => item[0]).sort().join('|')
+const references = text => [...String(text).matchAll(/\[(?:\d+|(?:article|paper|file):\d+)\]|!\[[^\]]*\]\(asset:\d+\)/g)].map(item => item[0]).sort().join('|')
 
 export function makeRewriteDraft(section, text) {
   const content = String(section?.content || '')

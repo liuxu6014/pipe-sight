@@ -41,6 +41,7 @@ _INLINE_BOLD_RE = re.compile(r'\*\*(.+?)\*\*')
 _INLINE_ITALIC_RE = re.compile(r'(?<!\*)\*([^*]+)\*(?!\*)')
 _CITATION_RE = re.compile(r'\[[1-9]\d*\](?!\()')
 _SUBHEADING_RE = re.compile(r'^[一二三四五六七八九十百]+[、．]')
+_IMAGE_MARKER_RE = re.compile(r'^!\[([^\]]*)\]\(asset:\d+\)$')
 
 
 def _heading_parts(line: str) -> tuple[int, str] | None:
@@ -362,6 +363,13 @@ def build_docx(report: Any, *, is_draft: bool) -> tuple[str, str, bytes]:
         line = raw_line.strip()
         if not line:
             continue
+        image = _IMAGE_MARKER_RE.match(line)
+        if image:
+            caption = document.add_paragraph()
+            caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            run = caption.add_run(_plain_inline(image.group(1)))
+            run.italic = True
+            continue
         heading = _heading_parts(line)
         if heading:
             level, name = heading
@@ -503,6 +511,15 @@ def build_pdf(report: Any, *, is_draft: bool) -> tuple[str, str, bytes]:
     bullet_style = ParagraphStyle(
         'PipeSightBullet', parent=body_style, leftIndent=14, firstLineIndent=-10, bulletIndent=0
     )
+    caption_style = ParagraphStyle(
+        'PipeSightCaption',
+        parent=body_style,
+        alignment=TA_CENTER,
+        firstLineIndent=0,
+        fontSize=9,
+        leading=14,
+        textColor='#555555',
+    )
 
     output = BytesIO()
     form = _project_form(report)
@@ -533,6 +550,10 @@ def build_pdf(report: Any, *, is_draft: bool) -> tuple[str, str, bytes]:
         if not line:
             # Semantic paragraphs already have spaceAfter. Browser-edited content
             # may contain several blank lines; don't multiply them into layout gaps.
+            continue
+        image = _IMAGE_MARKER_RE.match(line)
+        if image:
+            story.append(Paragraph(_pdf_inline(image.group(1)), caption_style))
             continue
         heading = _heading_parts(line)
         if heading:
