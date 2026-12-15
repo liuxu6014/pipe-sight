@@ -427,7 +427,7 @@ async def test_sources_are_read_directly_from_persistent_source_service(env, mon
     source = NS(**{column.name: None for column in module.Source.__table__.columns})
     source.id, source.name, source.type = 601, '科技资讯源', 'website'
     source.adapter, source.config, source.is_enabled = 'registered', {}, True
-    database = NS(execute=AsyncMock(return_value=NS(scalars=lambda: NS(all=lambda: [source]))))
+    database = NS(execute=AsyncMock(return_value=NS(scalars=lambda: NS(all=lambda: [source]), all=lambda: [])))
     result = await module.IntelligenceSourceService.list_sources(database)
     assert result['total'] == 1 and result['rows'][0]['id'] == '601'
     assert result['rows'][0]['type'] == 'website'
