@@ -264,7 +264,7 @@ class ResearchReportExportService:
                 def replace_alt(match: Any) -> str:
                     return f'![{match.group(1) or ""}{caption}]({marker_id})'
 
-                updated = pattern.sub(replace_alt, content)
+                updated = cls._renumber_figures(pattern.sub(replace_alt, content))
                 if updated != content:
                     report.content = updated
                     report.updated_at = utcnow()
