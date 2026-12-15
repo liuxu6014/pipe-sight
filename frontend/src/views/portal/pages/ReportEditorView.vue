@@ -72,7 +72,7 @@
                   </div>
                 </figure>
                 <div v-else class="ps-report-block-wrap">
-                  <div v-stable-caret v-editable-text="block.text" :class="['ps-report-editable-paragraph', { 'ps-report-body-paragraph': isBodyParagraph(block.text, section.title) }]" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"></div>
+                  <div v-stable-caret :class="['ps-report-editable-paragraph', { 'ps-report-body-paragraph': isBodyParagraph(block.text, section.title) }]" contenteditable="true" :data-block-index="blockIndex" :aria-label="`${section.title}正文段落`" @input="updateBlockContent($event, section, blockIndex)" @compositionend="updateBlockContent($event, section, blockIndex)" @keydown="insertBlockBreak($event, section, blockIndex)" @mouseup="captureRewriteSelection(section)" @keyup="captureRewriteSelection(section)"><template v-for="(part, partIndex) in reportCitationParts(block.text, section.title, citations.length)" :key="partIndex"><sup v-if="part.citation" class="ps-report-citation" contenteditable="false">{{ part.text }}</sup><template v-else>{{ part.text }}</template></template></div>
                   <el-button v-if="!isReadOnly && isBodyParagraph(block.text, section.title)" class="ps-paragraph-regenerate" size="small" text :disabled="rewriteBusy" @click.stop="openRangeRewrite(section, block.start, block.end)">重新生成此段</el-button>
                 </div>
               </template>
@@ -211,7 +211,7 @@ import { isDigestType } from '../utils/routing'
 import DigestSectionContent from '../components/DigestSectionContent.vue'
 import { buildReportMarkdown, cleanReportCitationNotes, reportCitationParts } from '@/utils/portal/reportDocument'
 import { digestMasthead, digestPeriodLabel } from '@/utils/portal/digestDocument'
-import { vEditableText, vStableCaret } from '@/utils/portal/stableCaret'
+import { vStableCaret } from '@/utils/portal/stableCaret'
 import { citationSentenceBounds, citationSentenceRange } from '@/utils/portal/citationHighlight'
 import { makeRewriteDraft, applyRewriteDraft, rewriteRequest } from '@/utils/portal/reportRewrite'
 import { proposePipelineReportRewrite } from '@/api/pipeline/intelligence'
@@ -1227,7 +1227,7 @@ onBeforeUnmount(() => {
 .ps-report-inline-actions { display: flex; justify-content: flex-end; gap: 8px; width: 100%; }
 .ps-report-block-wrap { display: flex; align-items: flex-start; gap: 6px; }
 .ps-report-block-wrap > p { flex: 1; min-width: 0; }
-.ps-report-editable-paragraph { flex: 1; min-width: 0; white-space: pre-wrap; outline: none; }
+.ps-report-editable-paragraph { flex: 1; min-width: 0; min-height: 1.9em; white-space: pre-wrap; outline: none; }
 .ps-paragraph-regenerate { flex-shrink: 0; opacity: .55; }
 .ps-paragraph-regenerate:hover, .ps-paragraph-regenerate:focus-visible { opacity: 1; }
 .ps-image-prompt-note { display: flex; align-items: flex-start; gap: 6px; margin: 0 0 10px; color: var(--ps-muted); font-size: 13px; line-height: 1.6; }
