@@ -103,9 +103,11 @@ class ResearchExecutionService:
                 article = normalize_task_report(content, materials, snapshot)
             cited_materials = article.get('materials', materials)
             # 引用清单收敛到正文实际引用：重新编号正文/参考资料，并同步裁剪选材。
-            article['content'], article['sections'], cited_materials = reconcile_citations(
-                article['content'], article['sections'], cited_materials
-            )
+            # 简报的 [n] 是每条事件各自数据源的局部编号，不适用全局引用收敛，跳过以免误裁剪材料。
+            if snapshot.get('document_format') != 'digest-reference-v1':
+                article['content'], article['sections'], cited_materials = reconcile_citations(
+                    article['content'], article['sections'], cited_materials
+                )
             validate_generated_article(article['content'], cited_materials)
             request = snapshot.get('request') or {}
             citation_requested = request.get('citation_check', request.get('citationCheck', True))

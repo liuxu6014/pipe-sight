@@ -2,6 +2,7 @@
 
 import asyncio
 from copy import deepcopy
+from typing import Any
 from types import SimpleNamespace
 
 from sqlalchemy import select
@@ -234,10 +235,34 @@ class ResearchReportExportService:
             return
         content = str(report.content or '')
         marker_id = f'asset:{row.id}'
+        caption = (row.caption or '').strip()
         if marker_id in content:
+            # 图片重新生成后，同步正文中已有标记的图注（保留 图N 编号）。
+            if caption:
+                import re  # noqa: PLC0415
+
+                pattern = re.compile(r'!\[(图\d+\s+)?[^\]]*\]\(' + re.escape(marker_id) + r'\)')
+
+                def replace_alt(match: Any) -> str:
+                    return f'![{match.group(1) or ""}{caption}]({marker_id})'
+
+                updated = pattern.sub(replace_alt, content)
+                if updated != content:
+                    report.content = updated
+                    report.updated_at = utcnow()
+                    from app.research.models.research_models import PipelineReportVersion  # noqa: PLC0415
+                    from sqlalchemy import update  # noqa: PLC0415
+
+                    await db.execute(
+                        update(PipelineReportVersion)
+                        .where(
+                            PipelineReportVersion.report_id == report.id,
+                            PipelineReportVersion.version == report.version,
+                        )
+                        .values(content=report.content)
+                    )
             return
         kind = (row.config_snapshot or {}).get('kind') or 'illustration'
-        caption = (row.caption or '').strip()
         if not caption:
             caption = {'concept': '概念图', 'mindmap': '思维导图'}.get(kind, '配图')
         marker = f'![{caption}]({marker_id})'
