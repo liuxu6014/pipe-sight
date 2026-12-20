@@ -22,6 +22,7 @@ EXPECTED_BUSINESS_TABLES = {
     'data_sources',
     'digest_schedules',
     'generation_tasks',
+    'journals',
     'knowledge_files',
     'model_calls',
     'news_articles',

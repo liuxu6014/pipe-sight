@@ -5,12 +5,12 @@
 | 目录 | 脚本 | 用途 |
 | --- | --- | --- |
 | `bootstrap/` | `bootstrap_real_pipeline.py`、`bootstrap_deepseek_route.py`、`seed_dev_data.py`、`seed_research_templates.py` | 初始化来源、模型路由、开发种子数据或科研报告分类模板 |
-| `imports/` | `import_curated_content.py`、`import_wechat_feeds.py`、`seed_default_categories.py` | 导入受控内容、公众号数据或默认分类 |
+| `imports/` | `import_curated_content.py`、`import_wechat_feeds.py`、`seed_default_categories.py`、`seed_journals.py` | 导入受控内容、公众号数据、默认分类或期刊维度 |
 | `backfills/` | `complete_authorized_articles.py`、`cleanup_low_quality_articles.py` | 补充授权文章、清理低质量文章 |
 | `backfills/` | `normalize_manuscript_templates.py`、`update_project_demand_template.py` | 修正已有模板数据 |
 | `backfills/` | `backfill_news_content_processing.py` | 给空摘要/空实体的资讯重新过内容处理模型 |
 | `backfills/` | `backfill_paper_partners.py`、`backfill_paper_page_partners.py` | 给论文回填 partners/cooperation 字段 |
-| `checks/` | `export_database_dictionary.py`、`verify_schema.py` | 导出/检查实际数据库结构 |
+| `checks/` | `export_database_dictionary.py`、`verify_schema.py`、`freeze_schema_contract.py` | 导出/检查数据库结构、冻结 schema 契约 |
 | `checks/` | `kafka_consumer_lag.py`、`plan_website_sources.py` | 查看 Kafka 消费积压、核对网站来源与已知清单 |
 | `papers/` | `prepare_licensed_papers.py`、`prepare_publisher_paper_previews.py`、`render_publisher_pdf_page_images.py` | 授权论文资源与预览辅助工具 |
 | `migrations/` | `migrate_wechat_rss_sources.py` | 历史公众号适配器数据迁移 |

@@ -127,6 +127,9 @@ class PipelinePaper(Base):
     doi = Column(String(255), nullable=True, comment='不含URL前缀的规范化DOI')
     authors = Column(Text, nullable=True, comment='原始作者名单')
     journal = Column(String(255), nullable=True, comment='期刊或会议名称')
+    journal_id = Column(
+        BigInteger, ForeignKey('journals.id', ondelete='SET NULL'), nullable=True, comment='规范化期刊ID，关联journals.id'
+    )
     published_date = Column(String(10), nullable=True, comment='真实发表日期：YYYY或YYYY-MM或YYYY-MM-DD')
     abstract = Column(Text, nullable=True, comment='原文摘要')
     abstract_zh = Column(Text, nullable=True, comment='中文摘要')
@@ -175,3 +178,32 @@ Index('idx_papers_category_id', PipelinePaper.category_id, paper_date.desc(), Pi
     dialect='postgresql'
 )
 Index('idx_papers_source_id', PipelinePaper.source_id)
+Index('idx_papers_journal_id', PipelinePaper.journal_id)
+
+
+class Journal(Base):
+    __tablename__ = 'journals'
+    __table_args__ = (
+        CheckConstraint('length(trim(name)) > 0', name='ck_journals_name'),
+        {'comment': '规范化期刊维度表；papers.journal 原始值经规范化后指向本表'},
+    )
+    id = business_pk(comment='期刊ID')
+    name = Column(String(255), nullable=False, comment='规范后期刊名')
+    created_at = Column(
+        BeijingAuditTime(),
+        nullable=False,
+        default=audit_now,
+        server_default=server_now(),
+        comment='期刊建档时间',
+    )
+    updated_at = Column(
+        BeijingAuditTime(),
+        nullable=False,
+        default=audit_now,
+        server_default=server_now(),
+        onupdate=audit_now,
+        comment='期刊名称最近更新时间',
+    )
+
+
+Index('uk_journals_name', Journal.name, unique=True)

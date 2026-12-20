@@ -1,7 +1,7 @@
 """compact-v20中文注释数据；资料分类与普通不透明执行令牌分别说明。
 
-28张基线表359字段，2张保留功能表23字段；共30表382字段。
-新增资料分类字段，不改变已冻结历史契约或若依基础表。
+29张基线表364字段，2张保留功能表23字段；共31表387字段。
+新增期刊维度表 journals 及论文期刊外键 papers.journal_id，不改变已冻结历史契约或若依基础表。
 """
 
 OPTIONAL_TABLE_NAMES = ('model_calls', 'report_versions')
@@ -21,6 +21,7 @@ TABLE_COMMENTS = {
     'digest_schedules': '用户周期简报计划；支持每日、指定星期和每月日期，选材配置与生成配置分开',
     'basket_items': '用户资料篮及收藏关系；每条只引用一项原资料，不复制正文作为权威内容',
     'collection_runs': '单次来源采集的排队、执行、停止及失败重试记录；保存独立计数和配置快照',
+    'journals': '规范化期刊维度表；papers.journal 原始名称经规范化后指向本表，规范名唯一',
     'sys_user': '系统用户账号及个人资料；保留原账号状态和删除编码，不存明文密码',
     'sys_role': '系统角色及权限范围；保留多角色授权关系和既有角色编码',
     'sys_menu': '系统菜单、页面路由及接口权限；根节点父级为0，保留显隐与状态编码',
@@ -41,7 +42,7 @@ TABLE_COMMENTS = {
 
 COLUMN_COMMENTS = {
     'news_articles': {
-        'id': '新闻数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '新闻数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'source_id': '必填来源ID，关联data_sources.id；仅允许website或wechat来源，删除受限；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'title': '原文新闻标题；必填且禁止空白文本',
         'url': '规范化原文地址；用于新闻去重，不代表平台入库页面地址',
@@ -58,7 +59,7 @@ COLUMN_COMMENTS = {
         'updated_at': '新闻正文或关联资料最近更新时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'papers': {
-        'id': '论文数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '论文数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'source_id': '论文来源ID，关联data_sources.id；可空，来源删除后置空；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'title': '论文原始标题；必填且禁止空白文本',
         'title_zh': '论文中文标题；与原题相同时无需重复展示',
@@ -66,6 +67,7 @@ COLUMN_COMMENTS = {
         'doi': '规范化DOI，不带https://doi.org/前缀；非空时唯一',
         'authors': '原始作者名单文本；不自动用机构或来源名称替代',
         'journal': '论文期刊或会议名称；保留原始文献信息',
+        'journal_id': '规范化期刊ID，关联journals.id；论文期刊名未命中规范映射时为空；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'published_date': '真实发表日期及精度：YYYY、YYYY-MM或YYYY-MM-DD；未知月日不补造，非入库或审核日期',
         'abstract': '原文摘要或已明确标识的历史导读摘要；不存论文全文',
         'abstract_zh': '中文摘要；与原文摘要分别保存，不作为论文全文存储',
@@ -78,7 +80,7 @@ COLUMN_COMMENTS = {
         'updated_at': '论文文献信息或摘要最近更新时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'categories': {
-        'id': '类别数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '类别数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'name': '管理员设置的唯一类别名称；必填且禁止空白文本',
         'prompt': '管理员编写的过滤分类标准；保留原提示语及变量，修改仅影响后续处理',
         'model_id': '分类文本模型ID，关联ai_models.id；暂未配置时为空，启用分类前必须配置',
@@ -89,7 +91,7 @@ COLUMN_COMMENTS = {
         'updated_at': '类别名称、提示词或模型配置最近修改时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'data_sources': {
-        'id': '采集来源数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '采集来源数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'name': '真实网站、公众号或论文库名称；必填，不虚构采集来源',
         'type': '来源类型：website新闻网站、wechat公众号、paper论文库',
         'url': '真实来源入口或历史文章来源地址；可空，不自动把推测主页当采集入口',
@@ -105,7 +107,7 @@ COLUMN_COMMENTS = {
         'updated_at': '来源名称、采集配置或开关最近修改时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'knowledge_files': {
-        'id': '上传资料数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '上传资料数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'user_id': '资料所有者ID，关联sys_user.id；默认私有，访问由服务端校验所有权',
         'name': '用户可修改的资料展示名称；不改变原始上传文件名',
         'filename': '上传时原始文件名；与可编辑资料名称name分开保存',
@@ -129,7 +131,7 @@ COLUMN_COMMENTS = {
     'templates': {
         'digest_cadence': '简报适用周期：weekly周报、monthly月报、all通用；daily仅兼容历史，与名称无关',
         'report_type': '科研报告类型：research-demand、technology-route、project-demand；旧模板未绑定时为空，不从名称推断',
-        'id': '生成模板数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '生成模板数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'user_id': '模板所有者ID，关联sys_user.id；每个用户仅可见和管理自己的模板',
         'preset_key': '个人默认模板的稳定标识；同一用户唯一，改名或软删除不改变该标识，防止重复初始化；自建模板为空',
         'deleted_at': '模板软删除时间；为空表示未删除，已删除模板不可用于新任务，可恢复；历史报告和快照保留',
@@ -161,7 +163,7 @@ COLUMN_COMMENTS = {
         'updated_at': '模型能力、参数或开关最近修改时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'reports': {
-        'id': '生成成果数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '生成成果数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'user_id': '成果所有者ID，关联sys_user.id；任务和资源权限通过本成果判断',
         'title': '用户可编辑的成果标题；必填且禁止空白文本',
         'type': '成果类型：article文章、research科研报告、daily日报、weekly周报、monthly月报',
@@ -172,7 +174,7 @@ COLUMN_COMMENTS = {
         'updated_at': '成果标题或正文最近保存时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'generation_tasks': {
-        'id': '单次生成任务数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '单次生成任务数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'report_id': '成果ID，关联reports.id；所有者从成果取得，不重复保存user_id；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'schedule_id': '周期计划ID，关联digest_schedules.id；手动任务为空，计划删除受限；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'request_id': '全局唯一幂等键，varchar(128)；普通客户端键及manual:随机UUID原样保留；系统schedule:计划ID:触发UTC时刻仅按实际schedule_id映射内嵌计划ID，UTC后缀不变，映射后仍须全局唯一',
@@ -191,7 +193,7 @@ COLUMN_COMMENTS = {
         'updated_at': '任务状态、进度或执行信息最近更新时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'report_assets': {
-        'id': '图片或导出资源数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '图片或导出资源数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'report_id': '所属成果ID，关联reports.id；独立导出无任务时仍必须关联成果；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'task_id': '可空生成任务ID；与report_id复合引用generation_tasks.(id,report_id)，防止跨成果关联；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'type': '资源类型：image生成图片、export导出文件',
@@ -210,7 +212,7 @@ COLUMN_COMMENTS = {
     'digest_schedules': {
         'next_retry_at': '瞬时派发失败后的最早重试时间，不推进原业务周期',
         'retry_count': '当前业务周期连续派发失败次数；成功或手动恢复后清零',
-        'id': '周期简报计划数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '周期简报计划数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'user_id': '计划所有者ID，关联sys_user.id；周期生成的成果必须属于同一用户',
         'name': '用户维护的周期计划名称；用于计划选择和管理',
         'template_id': '简报模板ID，关联templates.id；必填且模板purpose必须为digest；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
@@ -244,7 +246,7 @@ COLUMN_COMMENTS = {
         'created_at': '加入资料篮或收藏时间，取消仅删除关系不删除原文；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'collection_runs': {
-        'id': '单次采集运行数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '单次采集运行数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'source_id': '来源ID，关联data_sources.id；历史运行引用时禁止直接删除来源；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'parent_id': '失败父运行ID；与source_id复合自关联，仅retry填写，防止跨来源、自指和重复直接重试；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'trigger_type': '触发类型：manual手动、schedule定时、retry失败重试；非retry的parent_id为空',
@@ -264,6 +266,12 @@ COLUMN_COMMENTS = {
         'finished_at': '确认成功、失败或取消的带时区时间点；stopping不得提前填写',
         'created_at': '运行记录创建时间，不晚于available_at；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
         'updated_at': '运行状态、计数或已提交断点最近更新时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
+    },
+    'journals': {
+        'id': '期刊数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回',
+        'name': '规范后期刊名；唯一且禁止空白文本，papers.journal 原始值经规范化后指向本表',
+        'created_at': '期刊建档时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
+        'updated_at': '期刊名称最近更新时间；北京时间Asia/Shanghai本地墙钟，timestamp(0)无时区，精度到秒；API/页面格式YYYY-MM-DD HH:mm:ss',
     },
     'sys_user': {
         'id': '用户自增ID；保留原user_id值和序列语义',
@@ -439,7 +447,7 @@ COLUMN_COMMENTS = {
     },
     'alembic_version': {'version_num': '已应用的Alembic迁移头版本标识；多分支迁移允许多条版本记录'},
     'model_calls': {
-        'id': '实际供应商调用记录数值主键；BIGINT正整数，由12张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
+        'id': '实际供应商调用记录数值主键；BIGINT正整数，由13张业务表共享序列business_id_seq分配；API以十进制字符串返回，旧字符串ID通过迁移映射保留对应关系',
         'task_id': '可空生成任务ID，关联generation_tasks.id；任务删除后置空，权限仍须服务端校验；BIGINT数值外键，引用业务表数值主键，API使用十进制字符串',
         'model_id': '实际调用模型ID，关联ai_models.id；必填，被引用模型禁止直接删除',
         'capability': '实际调用能力：text_generate正文生成、image_generate图片生成；不以图片输入能力替代',

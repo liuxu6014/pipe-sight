@@ -16,8 +16,8 @@ from config.database import Base
 
 register_sqlalchemy_models()
 BUSINESS_TABLES = {*BUSINESS_ID_TABLES, 'ai_models', 'basket_items', 'report_versions'}
-BUSINESS_COLUMN_COUNT = 220
-MISSING_DEFAULT_COUNT = 33
+BUSINESS_COLUMN_COUNT = 227
+MISSING_DEFAULT_COUNT = 35
 MISSING_DEFAULTS = {
     'ai_models': ('parameters', 'created_at', 'updated_at'),
     'basket_items': ('created_at',),
@@ -26,6 +26,7 @@ MISSING_DEFAULTS = {
     'data_sources': ('updated_at',),
     'digest_schedules': ('timezone', 'generation_config', 'created_at', 'updated_at'),
     'generation_tasks': ('config_snapshot', 'materials', 'created_at', 'updated_at'),
+    'journals': ('created_at', 'updated_at'),
     'knowledge_files': ('created_at', 'updated_at'),
     'model_calls': ('created_at',),
     'news_articles': ('created_at', 'updated_at'),
@@ -58,6 +59,7 @@ CATALOG_INDEX_NAMES = {
         'uk_generation_tasks_request_id',
         'uk_generation_tasks_id_report_id',
     },
+    'journals': {'uk_journals_name'},
     'knowledge_files': {
         'idx_knowledge_files_user_id',
         'idx_knowledge_files_status_updated_at',
@@ -70,7 +72,7 @@ CATALOG_INDEX_NAMES = {
         'idx_news_articles_published_at',
         'uk_news_articles_url',
     },
-    'papers': {'idx_papers_category_id', 'uk_papers_doi', 'uk_papers_url', 'idx_papers_date'},
+    'papers': {'idx_papers_category_id', 'idx_papers_journal_id', 'idx_papers_source_id', 'uk_papers_doi', 'uk_papers_url', 'idx_papers_date'},
     'report_assets': {'idx_report_assets_report_id'},
     'report_versions': {'uk_report_versions_report_id_version'},
     'reports': {'idx_reports_user_id'},

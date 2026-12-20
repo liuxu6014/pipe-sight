@@ -24,6 +24,7 @@ BUSINESS_TABLES = (
     'data_sources',
     'digest_schedules',
     'generation_tasks',
+    'journals',
     'knowledge_files',
     'model_calls',
     'news_articles',
@@ -33,7 +34,7 @@ BUSINESS_TABLES = (
     'reports',
     'templates',
 )
-FROZEN_PATH = Path(__file__).resolve().parents[2] / 'data/schema/business-v24.json'
+FROZEN_PATH = Path(__file__).resolve().parents[2] / 'data/schema/business-v25.json'
 
 
 def quote_identifier(value: str) -> str:
@@ -283,6 +284,7 @@ def load_frozen(version: str | None = None) -> dict:
         'v22',
         'v23',
         'v24',
+        'v25',
     }:
         raise ValueError('Unsupported frozen business schema version')
     path = FROZEN_PATH if version is None else FROZEN_PATH.with_name(f'business-{version}.json')
