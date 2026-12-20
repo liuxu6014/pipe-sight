@@ -16,6 +16,7 @@ build/
 .env
 .env.*
 !frontend/.env.docker
+!.env.example
 
 # Runtime / test / cache artifacts
 .runtime/

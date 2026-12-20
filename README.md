@@ -285,18 +285,19 @@ JWT_SECRET_KEY = '<your-secret-key>'
 JWT_EXPIRE_MINUTES = 1440
 ```
 
-> 多环境配置文件：`.env.dev`（开发）、`.env.dockermy`（旧版 Docker+MySQL，仅迁移参考）、`.env.dockerpg`（PostgreSQL 环境，目标由配置指定）、`.env.prod`（生产）。线上和本地默认运行链路均使用 PostgreSQL；MySQL 配置仅保留用于历史数据迁移。
+> 仓库仅提交 `.env.example`（无密钥模板）与本地 `.env.dev`；`.env.dockermy`（旧版 Docker+MySQL，仅迁移参考）、`.env.dockerpg`（PostgreSQL 环境）、`.env.prod`（生产）等运行环境文件由各部署环境持有、不入库。线上和本地默认运行链路均使用 PostgreSQL；MySQL 配置仅保留用于历史数据迁移。
 
 ### 前端配置
 
-前端通过 `.env.*` 文件配置不同环境的 API 地址：
+前端通过 `.env.*` 文件配置不同环境的 API 地址。仓库提交 `.env.example`（模板）与 `.env.docker`（Docker 部署）；其余模式未提供时由 Vite 回退到 `vite.config.js` 中的默认值。
 
 | 文件 | 环境 |
 |------|------|
-| `.env.development` | 本地开发（代理到 `http://127.0.0.1:9099`） |
-| `.env.docker` | Docker 部署 |
-| `.env.production` | 生产构建 |
-| `.env.staging` | 预发布环境 |
+| `.env.example` | 配置模板（无密钥，可提交） |
+| `.env.docker` | Docker 部署（已提交） |
+| `.env.development` | 本地开发（可选，代理到 `http://127.0.0.1:9099`） |
+| `.env.production` | 生产构建（可选） |
+| `.env.staging` | 预发布环境（可选） |
 
 ## Docker 部署
 
@@ -305,9 +306,9 @@ JWT_EXPIRE_MINUTES = 1440
 先备份数据库、上传目录与原密钥，并按 [安全迁移说明](docs/deployment-migrations.md) 在隔离副本演练。目标数据库必须显式配置；空库不能直接执行全部历史迁移链。
 
 ```bash
-cp deploy/.env.pg.example .env.pg
-chmod 600 .env.pg
-# 填写目标 DB_*、数据库密码及原 JWT_SECRET_KEY；不要更换已加密模型凭据依赖的原密钥。
+# 创建部署环境文件并填入变量（仓库未内置 .env.pg 模板，所需变量以 docker-compose.pg.yml 为准）：
+touch .env.pg && chmod 600 .env.pg
+# 填写目标 DATA_DB_*、数据库密码及原 JWT_SECRET_KEY，以及 PIPELINE_INTERNAL_TOKEN、FILE_SCAN_*、PIPESIGHT_* 等变量；不要更换已加密模型凭据依赖的原密钥。
 # 按 deploy/fonts/README.md 准备已授权的 FangSong_GB2312.ttf 只读字体目录。
 docker compose --env-file .env.pg -p pipesight-pg -f docker-compose.pg.yml config --quiet
 docker compose --env-file .env.pg -p pipesight-pg -f docker-compose.pg.yml up -d --build
